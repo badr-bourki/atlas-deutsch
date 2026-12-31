@@ -497,7 +497,7 @@ export const BATCH4_B1: Exercise[] = [
      [["kommen", "kommt", "gekommen"], 0, "بعد kann المصدر: kann nicht kommen."],
      [["arbeiten", "arbeitet", "gearbeitet"], 0, "في جملة weil يذهب الفعل المصرف muss للآخر وقبله المصدر arbeiten."],
      [["am", "im", "um"], 0, "مع أيام الأسبوع: am Samstag."],
-     [["Spaß", "spaß", "Spaße"], 0, "Spaß اسم يكتب بحرف كبير: viel Spaß."],
+     [["Spaß", "Spass", "Spaße"], 0, "Spaß اسم يكتب بحرف كبير: viel Spaß."],
      [["damit", "weil", "ob"], 0, "damit للغرض: صوروا حتى أستطيع رؤية كل شيء."],
      [["im", "in", "am"], 0, "im Büro = in dem Büro، مكان ثابت Dativ."],
      [["auf", "über", "für"], 0, "sich freuen auf + مصدر مستقبلي: freue mich, euch zu sehen."],

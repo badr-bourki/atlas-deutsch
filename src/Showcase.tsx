@@ -2,11 +2,12 @@
 // وأزرار مجموعة واتساب. الهوية أصلية بالكامل (أطلس الأسد)، والأرقام من بنك المنصة الحقيقي.
 import { heroPanorama, film1, film2, film3, film4, film5, film6, film7, film8 } from "./assets-data";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   BookOpen, Headphones, PenLine, MessagesSquare, Puzzle, Play, Pause,
   RotateCcw, ChevronLeft, ChevronRight, MessageCircle, Users, Timer,
   Sparkles, GraduationCap, HeartHandshake, CircleHelp, Mic,
-  Volume2, VolumeX, Route,
+  Volume2, Route, X,
 } from "lucide-react";
 import { Lion } from "./Lion";
 import type { Level } from "./content";
@@ -186,7 +187,7 @@ export function PanoramicHero({ level, started, onStart, onWatchFilm }: {
             </button>
             <button onClick={onWatchFilm}
               className="flex items-center gap-2 rounded-full border border-white/60 bg-black/30 px-5 py-3 font-black backdrop-blur transition hover:bg-black/45 lg:py-3.5">
-              <Play size={18} /> شاهد الفيديو بالصوت
+              <Play size={18} /> فيديو توضيحي
             </button>
           </div>
           <p className="mt-3 text-sm font-bold text-white/85">
@@ -235,13 +236,13 @@ function filmSceneAt(elapsed: number): { index: number; local: number } {
   return { index: FILM_SCENES.length - 1, local: FILM_SCENES[FILM_SCENES.length - 1]?.seconds ?? 0 };
 }
 
-export function PromoFilm({ onStart, onOpenCommunity }: {
-  onStart: (l: Level) => void; onOpenCommunity: () => void;
+export function PromoFilm({ onStart, onOpenCommunity, autoStart = false, hideWhatsApp = false }: {
+  onStart: (l: Level) => void; onOpenCommunity: () => void; autoStart?: boolean; hideWhatsApp?: boolean;
 }) {
   const [elapsed, setElapsed] = useState(0);
-  const [playing, setPlaying] = useState(false);
-  const [startedOnce, setStartedOnce] = useState(false);
-  const [soundOn, setSoundOn] = useState(true);
+  // عند الفتح من زر «فيديو توضيحي» يشتغل الفيديو بصوته مباشرة، بلا أي خطوة أو خيار
+  const [playing, setPlaying] = useState(autoStart);
+  const [startedOnce, setStartedOnce] = useState(autoStart);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const { index, local } = filmSceneAt(elapsed);
   const ended = elapsed >= FILM_TOTAL - 0.01;
@@ -262,12 +263,12 @@ export function PromoFilm({ onStart, onOpenCommunity }: {
   useEffect(() => {
     const a = audioRef.current;
     if (!a) return;
-    if (!playing || !soundOn) { a.pause(); return; }
+    if (!playing) { a.pause(); return; }
     const src = FILM_SCENES[index]?.audio;
     if (!src) return;
     if (!a.src.endsWith(src)) { a.src = src; a.currentTime = 0; }
     void a.play().catch(() => undefined);
-  }, [playing, soundOn, index]);
+  }, [playing, index]);
 
   useEffect(() => () => { audioRef.current?.pause(); }, []);
 
@@ -287,13 +288,6 @@ export function PromoFilm({ onStart, onOpenCommunity }: {
     if (a) { a.pause(); a.removeAttribute("src"); a.load(); }
     setElapsed(start + 0.01);
     setStartedOnce(true);
-  };
-  const toggleSound = () => {
-    // عند إرجاع الصوت، زامنه مع موضع المشهد الحالي حتى لا يتأخر عن الترجمة
-    if (!soundOn && playing && audioRef.current) {
-      try { audioRef.current.currentTime = Math.min(local, 30); } catch { /* ignore */ }
-    }
-    setSoundOn((v) => !v);
   };
   // عدّاد 90:00 يتناقص بسرعة في المشهد الأول
   const countdown = Math.max(0, 90 * 60 - Math.floor((local / (FILM_SCENES[0]?.seconds ?? 4)) * 90 * 60 * 0.92));
@@ -499,21 +493,53 @@ export function PromoFilm({ onStart, onOpenCommunity }: {
             className="flex h-10 w-10 items-center justify-center rounded-full bg-white/15 backdrop-blur">
             <ChevronLeft size={20} />
           </button>
-          <button onClick={toggleSound} aria-pressed={soundOn}
-            aria-label={soundOn ? "كتم صوت الفيديو" : "تشغيل صوت الفيديو"}
-            className={`flex h-10 items-center gap-1.5 rounded-full px-3 text-xs font-black backdrop-blur ${soundOn ? "bg-[var(--gold)] text-[#1e2a22]" : "bg-white/15 text-white"}`}>
-            {soundOn ? <Volume2 size={18} /> : <VolumeX size={18} />}
-            {soundOn ? "الصوت خدام" : "الصوت مكتوم"}
-          </button>
           <span className="ms-auto text-xs font-black tabular-nums" dir="ltr">
             {Math.floor(elapsed)}s / {Math.round(FILM_TOTAL)}s
           </span>
         </div>
       </div>
-      <div className="mt-3 flex justify-center">
-        <WhatsAppButton onOpenCommunity={onOpenCommunity} label="مجموعة واتساب" />
-      </div>
+      {!hideWhatsApp && (
+        <div className="mt-3 flex justify-center">
+          <WhatsAppButton onOpenCommunity={onOpenCommunity} label="مجموعة واتساب" />
+        </div>
+      )}
     </div>
+  );
+}
+
+
+/* نافذة الفيديو التوضيحي: لا قسم فيديو في الصفحة الرئيسية، فقط زر يفتح هذه النافذة
+   فيشتغل الفيديو بصوته مباشرة دون أي خيار إضافي. إغلاقها يوقف الصوت فورًا. */
+export function PromoFilmModal({ open, onClose, onStart, onOpenCommunity }: {
+  open: boolean; onClose: () => void;
+  onStart: (l: Level) => void; onOpenCommunity: () => void;
+}) {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    document.addEventListener("keydown", onKey);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [open, onClose]);
+  if (!open) return null;
+  // بوابة إلى body: جدّ متحرك (pop-in) كان يجعل fixed يتموضع أسفل الصفحة
+  return createPortal(
+    <div className="backdrop-in fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 backdrop-blur-sm sm:p-6"
+      role="dialog" aria-modal="true" aria-label="فيديو توضيحي — أطلس Deutsch"
+      onClick={onClose}>
+      <div className="modal-in relative max-h-full w-[min(92vw,calc((100dvh-7rem)*9/16),380px)] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+        <button onClick={onClose} aria-label="إغلاق الفيديو"
+          className="absolute -top-2 -end-2 z-40 flex h-11 w-11 items-center justify-center rounded-full bg-[var(--terra)] font-black text-white shadow-2xl ring-2 ring-white/70 transition hover:brightness-110">
+          <X size={22} />
+        </button>
+        <PromoFilm autoStart hideWhatsApp onStart={(l) => { onClose(); onStart(l); }} onOpenCommunity={() => { onClose(); onOpenCommunity(); }} />
+      </div>
+    </div>,
+    document.body,
   );
 }
 

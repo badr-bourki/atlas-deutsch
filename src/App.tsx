@@ -5,7 +5,7 @@ import {
   Library, NotebookPen, TrendingUp, Home, Dumbbell, Play, Square, Check,
   X, ChevronLeft, ChevronRight, Upload, Trash2, Sparkles, CalendarCheck, Stethoscope,
   Award, RotateCcw, Eye, EyeOff, GraduationCap, FileText, Volume2, Brain, CalendarClock,
-  LayoutDashboard, Users, Clapperboard, MessageCircle, Map as MapIcon, Menu,
+  LayoutDashboard, Users, MessageCircle, Map as MapIcon, Menu,
 } from "lucide-react";
 import { api, type ApiResponse } from "./api";
 import { AuthBar } from "./AuthBar";
@@ -16,7 +16,7 @@ import {
 import { Lion, LION_LINES, type LionMood } from "./Lion";
 import { PartnerView } from "./Partner";
 import { ExerciseAssistant, WritingAssistant, SpeakingAssistant } from "./Assistant";
-import { PanoramicHero, PromoFilm, CommunityView, WhatsAppButton, FloatingWhatsApp } from "./Showcase";
+import { PanoramicHero, PromoFilmModal, CommunityView, WhatsAppButton, FloatingWhatsApp } from "./Showcase";
 
 // قراءة ملف PDF المختار كـ base64 قبل رفعه إلى Supabase Storage
 async function fileToBase64(file: File): Promise<{ dataBase64: string; mimeType: string }> {
@@ -33,6 +33,11 @@ type View = "home" | "dashboard" | "level" | "section" | "community" | "train" |
 
 const SECTION_ICON: Record<Section, typeof BookOpen> = {
   Lesen: BookOpen, Sprachbausteine: Puzzle, Hören: Headphones, Schreiben: PenLine, Sprechen: MessagesSquare,
+};
+// لون مميز لكل مادة يكسر هيمنة الأخضر: ليلي وتراكوتا وسماوي وذهبي وخوخي
+const SECTION_COLOR: Record<Section, string> = {
+  Lesen: "#173a4d", Sprachbausteine: "#bc4f28", Hören: "#2e6f8e",
+  Schreiben: "#b07d1e", Sprechen: "#8a2f4b",
 };
 const SECTION_AR: Record<Section, string> = {
   Lesen: "القراءة", Sprachbausteine: "القواعد والمفردات", Hören: "الاستماع", Schreiben: "الكتابة", Sprechen: "المحادثة",
@@ -73,6 +78,7 @@ export function App() {
   const [view, setView] = useState<View>("home");
   const [sectionSel, setSectionSel] = useState<Section>("Lesen");
   const [activeExercise, setActiveExercise] = useState<Exercise | null>(null);
+  const [sprechenCardId, setSprechenCardId] = useState<string | null>(null);
   const [mood, setMood] = useState<LionMood>("welcome");
   const [menuOpen, setMenuOpen] = useState(false);
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["state"] });
@@ -81,6 +87,7 @@ export function App() {
   const openExercise = (ex: Exercise) => { setActiveExercise(ex); setMood("thinking"); go("exercise"); };
   const startLevel = (l: Level) => { setLevel(l); go("level"); };
   const goSection = (s: Section) => { setSectionSel(s); go("section"); };
+  const openSprechen = (cardId?: string) => { setSprechenCardId(cardId ?? null); go("sprechen"); };
 
   const nav: { view: View; label: string; icon: typeof Home }[] = [
     { view: "home", label: "الرئيسية", icon: Home },
@@ -209,7 +216,7 @@ export function App() {
             {view === "home" && <HomeView level={level} data={state.data} go={go} openExercise={openExercise} startLevel={startLevel} goSection={goSection} />}
             {view === "dashboard" && <DashboardView level={level} data={state.data} go={go} openExercise={openExercise} startLevel={startLevel} />}
             {view === "level" && <LevelView level={level} data={state.data} go={go} startLevel={startLevel} goSection={goSection} />}
-            {view === "section" && <SectionView key={`${level}-${sectionSel}`} level={level} section={sectionSel} data={state.data} go={go} openExercise={openExercise} />}
+            {view === "section" && <SectionView key={`${level}-${sectionSel}`} level={level} section={sectionSel} data={state.data} go={go} openExercise={openExercise} onOpenSprechen={openSprechen} />}
             {view === "community" && <CommunityView onStart={startLevel} onPartner={() => go("partner")} />}
             {view === "train" && <TrainView level={level} data={state.data} openExercise={openExercise} go={go} />}
             {view === "exercise" && activeExercise && (
@@ -219,7 +226,7 @@ export function App() {
             {view === "mock" && <MockView key={level} level={level} data={state.data} setMood={setMood} onSaved={invalidate} go={go} />}
             {view === "coverage" && <CoverageView key={level} data={state.data} go={go} initialLevel={level} />}
             {view === "schreiben" && <SchreibenView key={level} level={level} data={state.data} setMood={setMood} onSaved={invalidate} />}
-            {view === "sprechen" && <SprechenView key={level} level={level} data={state.data} setMood={setMood} onSaved={invalidate} goPartner={() => go("partner")} goCommunity={() => go("community")} />}
+            {view === "sprechen" && <SprechenView key={`${level}-${sprechenCardId ?? "all"}`} level={level} data={state.data} setMood={setMood} onSaved={invalidate} goPartner={() => go("partner")} goCommunity={() => go("community")} initialCardId={sprechenCardId} />}
             {view === "partner" && <PartnerView key={level} level={level} data={state.data} setMood={setMood} onSaved={invalidate} goSprechen={() => go("sprechen")} />}
             {view === "redemittel" && <RedemittelView level={level} />}
             {view === "memo" && <MemoView data={state.data} openExercise={openExercise} go={go} onSaved={invalidate} />}
@@ -360,9 +367,7 @@ function HomeView({ level, data, go, startLevel, goSection }: {
   startLevel: (l: Level) => void; goSection: (s: Section) => void;
 }) {
   const started = data.attempts.some((a) => a.level === level);
-  const watchFilm = () => {
-    document.getElementById("promo-film")?.scrollIntoView({ behavior: "smooth", block: "start" });
-  };
+  const [filmOpen, setFilmOpen] = useState(false);
   const features = [
     {
       icon: Timer, title: "محاكاة بحال الامتحان الحقيقي",
@@ -387,38 +392,9 @@ function HomeView({ level, data, go, startLevel, goSection }: {
   ];
   return (
     <div className="pop-in">
-      <PanoramicHero level={level} started={started} onStart={startLevel} onWatchFilm={watchFilm} />
-
-      {/* الفيلم الترويجي */}
-      <section id="promo-film" className="mt-10 scroll-mt-32">
-        <div className="grid items-center gap-8 lg:grid-cols-[1fr_380px] lg:gap-14">
-          <div className="order-2 lg:order-1">
-            <p className="flex items-center gap-2 font-black text-[var(--terra)]">
-              <Clapperboard size={20} /> فيلم المنصة
-            </p>
-            <h2 className="font-display mt-2 text-3xl font-black leading-snug">
-              شوف كيفاش كيخدم أطلس Deutsch في دقيقة
-            </h2>
-            <p className="mt-3 leading-relaxed text-[var(--dim)]">
-              عدّاد 90 دقيقة، أقسام الامتحان الخمسة، محاكاة بحال الحقيقي،
-              Sprechen بمراحل Inhalt وMeinung وErfahrung، ومجموعة واتساب للتعاون —
-              بتعليق صوتي بالدارجة وترجمة متزامنة، وبهوية مغربية وأفق ألماني.
-            </p>
-            <div className="mt-5 flex flex-wrap gap-2">
-              <button onClick={() => startLevel("B1")} className="rounded-full bg-[var(--gold)] px-6 py-3 font-black text-[#1e2a22] shadow">
-                ابدأ B1 — 132 تمرينًا تفاعليًا
-              </button>
-              <button onClick={() => startLevel("B2")} className="rounded-full bg-[var(--terra)] px-6 py-3 font-black text-white shadow">
-                ابدأ B2 — 68 تمرينًا تفاعليًا
-              </button>
-              <WhatsAppButton onOpenCommunity={() => go("community")} />
-            </div>
-          </div>
-          <div className="order-1 lg:order-2">
-            <PromoFilm onStart={startLevel} onOpenCommunity={() => go("community")} />
-          </div>
-        </div>
-      </section>
+      <PanoramicHero level={level} started={started} onStart={startLevel} onWatchFilm={() => setFilmOpen(true)} />
+      <PromoFilmModal open={filmOpen} onClose={() => setFilmOpen(false)}
+        onStart={startLevel} onOpenCommunity={() => go("community")} />
 
       {/* أقسام الامتحان الخمسة */}
       <h2 className="font-display mt-12 text-3xl font-black">مواد الامتحان، مرتبة قسمًا قسمًا</h2>
@@ -436,7 +412,7 @@ function HomeView({ level, data, go, startLevel, goSection }: {
           return (
             <button key={s.name} onClick={() => goSection(s.name)}
               className="arch border border-[var(--border)] bg-[var(--surface)] p-5 pt-7 text-start shadow-sm transition hover:shadow-md">
-              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--accent)] text-[var(--on-accent)]">
+              <span className="flex h-12 w-12 items-center justify-center rounded-2xl text-white shadow" style={{ background: SECTION_COLOR[s.name] }}>
                 <Icon size={24} />
               </span>
               <span className="mt-3 block text-lg font-black" dir="ltr">{s.name} <span className="text-[var(--terra)]">· {s.points} P.</span></span>
@@ -712,7 +688,7 @@ function LevelView({ level, data, go, startLevel, goSection }: {
           return (
             <section key={s.name} className="rounded-[2rem] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm">
               <div className="flex flex-wrap items-center gap-3">
-                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--accent)] text-[var(--on-accent)]">
+                <span className="flex h-12 w-12 items-center justify-center rounded-2xl text-white shadow" style={{ background: SECTION_COLOR[s.name] }}>
                   <Icon size={24} />
                 </span>
                 <div className="min-w-0 flex-1">
@@ -767,9 +743,10 @@ function LevelView({ level, data, go, startLevel, goSection }: {
   );
 }
 
-function SectionView({ level, section, data, go, openExercise }: {
+function SectionView({ level, section, data, go, openExercise, onOpenSprechen }: {
   level: Level; section: Section; data: State;
   go: (v: View) => void; openExercise: (e: Exercise) => void;
+  onOpenSprechen: (cardId?: string) => void;
 }) {
   const meta = EXAM.sections.find((s) => s.name === section);
   const Icon = SECTION_ICON[section];
@@ -811,7 +788,7 @@ function SectionView({ level, section, data, go, openExercise }: {
           )}
           {section === "Sprechen" && (
             <div className="flex flex-wrap gap-2">
-              <button onClick={() => go("sprechen")} className="rounded-full bg-[var(--gold)] px-6 py-3.5 font-black text-[#1e2a22] shadow-xl">
+              <button onClick={() => onOpenSprechen()} className="rounded-full bg-[var(--gold)] px-6 py-3.5 font-black text-[#1e2a22] shadow-xl">
                 بطاقات Sprechen
               </button>
               <button onClick={() => go("partner")} className="rounded-full bg-[var(--terra)] px-6 py-3.5 font-black text-white shadow-xl">
@@ -864,7 +841,7 @@ function SectionView({ level, section, data, go, openExercise }: {
           </h2>
           <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {SPEAKING_CARDS.filter((c) => c.level === level && c.teil === teil).map((c) => (
-              <button key={c.id} onClick={() => go("sprechen")}
+              <button key={c.id} onClick={() => onOpenSprechen(c.id)}
                 className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 text-start shadow-sm transition hover:shadow-md">
                 <span className="text-xs font-black text-[var(--terra)]" dir="ltr">{c.points} Punkte · ca. {c.speakMinutes} Min.</span>
                 <span className="mt-1 block font-black" dir="ltr">{c.titleDe}</span>
@@ -1721,7 +1698,7 @@ function TrainView({ level, data, openExercise, go }: {
         return (
           <section key={section} className="mt-6">
             <h2 className="flex items-center gap-2 text-xl font-black">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--accent)] text-[var(--on-accent)]"><Icon size={18} /></span>
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl text-white shadow" style={{ background: SECTION_COLOR[section] }}><Icon size={18} /></span>
               <span dir="ltr">{section}</span> · {SECTION_AR[section]}
               <span className="text-sm font-bold text-[var(--terra)]">{EXAM.sections.find((s) => s.name === section)?.points} نقطة</span>
             </h2>
@@ -3223,14 +3200,14 @@ function SchreibenView({ level, data, setMood, onSaved, mock = false, onScored, 
   );
 }
 
-function SprechenView({ level, data, setMood, onSaved, goPartner, goCommunity }: {
+function SprechenView({ level, data, setMood, onSaved, goPartner, goCommunity, initialCardId }: {
   level: Level; data?: State; setMood: (m: LionMood) => void; onSaved: () => void;
-  goPartner: () => void; goCommunity?: () => void;
+  goPartner: () => void; goCommunity?: () => void; initialCardId?: string | null;
 }) {
   const allCards = SPEAKING_CARDS.filter((c) => c.level === level).sort((a, b) => (Number(b.id.startsWith("b1-batch4")) * 4 + Number(b.id.startsWith("b1-batch2")) * 3 + Number(b.id.includes("batch5")) * 2 + Number(b.id.includes("batch3"))) - (Number(a.id.startsWith("b1-batch4")) * 4 + Number(a.id.startsWith("b1-batch2")) * 3 + Number(a.id.includes("batch5")) * 2 + Number(a.id.includes("batch3"))));
-  const [teilFilter, setTeilFilter] = useState<number>(level === "B2" ? 2 : 1);
+  const [teilFilter, setTeilFilter] = useState<number>(0);
   const cards = teilFilter === 0 ? allCards : allCards.filter((c) => c.teil === teilFilter);
-  const [cardId, setCardId] = useState(allCards.find((c) => c.id.includes("batch3") || c.id.startsWith("b1-batch2-teil1"))?.id ?? allCards[0]?.id ?? "");
+  const [cardId, setCardId] = useState(initialCardId && allCards.some((c) => c.id === initialCardId) ? initialCardId : allCards.find((c) => c.id.includes("batch3") || c.id.startsWith("b1-batch2-teil1"))?.id ?? allCards[0]?.id ?? "");
   const card = cards.find((c) => c.id === cardId) ?? cards[0] ?? allCards[0];
   const [text, setText] = useState("");
   const [prepStarted, setPrepStarted] = useState(false);
@@ -3289,71 +3266,72 @@ function SprechenView({ level, data, setMood, onSaved, goPartner, goCommunity }:
           <p className="text-[var(--dim)]">20 دقيقة تحضير في الامتحان الحقيقي، ثم 3 أجزاء مع شريك. تدرّب بصوت عالٍ، ثم اكتب ما قلته لتحصل على تقييم.</p>
         </div>
       </div>
-      <section className="zellige mt-4 flex flex-wrap items-center gap-3 rounded-[2rem] bg-[var(--panel)] p-5 text-[var(--panel-text)] shadow-lg">
-        <div className="min-w-0 flex-1">
-          <h2 className="text-xl font-black">شريك محادثة Sprechen ذكي — ياسمين</h2>
-          <p className="mt-1 font-bold leading-relaxed opacity-90">
-            تكلّم بصوتك بالألمانية (أو اكتب) وياسمين ترد عليك بمستوى {level} وتسولك أسئلة متابعة بحال شريك الامتحان:
-            محادثة حرة بتصحيح لطيف بالدارجة، أو محاكاة شفهي كاملة بأجزائها الثلاثة وتقييم /75 في النهاية.
+      {/* مواضيع تدريبية: تصفّح واختر موضوعك قبل بدء التدرب */}
+      <section className="mt-5" aria-label="مواضيع Sprechen التدريبية">
+        <div className="flex flex-wrap items-end gap-x-3 gap-y-1">
+          <h2 className="font-display text-2xl font-black">مواضيع تدريبية — اختر قبل أن تبدأ</h2>
+          <p className="font-bold text-[var(--dim)]">
+            {allCards.length} موضوعًا في {level} مصنفة حسب أجزاء الامتحان الثلاثة
+            {data ? <> · أنجزت {allCards.filter((c) => data.attempts.some((a) => a.exerciseId === c.id)).length} منها</> : null}
+            {" "}— اضغط أي موضوع لفتح بطاقة التدرب عليه.
           </p>
         </div>
-        <button onClick={goPartner} className="flex items-center gap-2 rounded-full bg-[var(--gold)] px-6 py-3 font-black text-[#1e2a22] shadow">
-          <MessagesSquare size={18} /> ابدأ المحادثة
-        </button>
-      </section>
-      <section className="mt-4 flex flex-wrap items-center gap-3 rounded-[2rem] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm">
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#1faa59] text-white">
-          <MessageCircle size={24} />
-        </span>
-        <div className="min-w-0 flex-1">
-          <h2 className="font-black">وجد شريك Sprechen حقيقي في مجموعة واتساب</h2>
-          <p className="font-bold text-[var(--dim)]">تعاون واستفسارات وشركاء محادثة في مستواك {level} — المجموعة قيد الإنشاء وستُفتح قريبًا.</p>
+        <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="تصفية أجزاء المحادثة">
+          {(level === "B1"
+            ? [{ t: 0, label: "كل المواضيع" }, { t: 1, label: "Teil 1 · تعارف" }, { t: 2, label: "Teil 2 · محادثة موضوع" }, { t: 3, label: "Teil 3 · تخطيط مشترك" }]
+            : [{ t: 0, label: "كل المواضيع" }, { t: 1, label: "Teil 1 · تجربة" }, { t: 2, label: "Teil 2 · Diskussion" }, { t: 3, label: "Teil 3 · Planung" }])
+            .filter((f) => f.t === 0 || allCards.some((c) => c.teil === f.t))
+            .map((f) => (
+              <button key={f.t} onClick={() => setTeilFilter(f.t)} aria-pressed={teilFilter === f.t}
+                className={`rounded-full px-4 py-2 font-black ${teilFilter === f.t ? "bg-[var(--terra)] text-white shadow" : "border border-[var(--border)] bg-[var(--surface)]"}`}>
+                {f.label} ({f.t === 0 ? allCards.length : allCards.filter((c) => c.teil === f.t).length})
+              </button>
+            ))}
         </div>
-        <WhatsAppButton onOpenCommunity={goCommunity} label="مجموعة أطلس Deutsch على واتساب" />
-      </section>
-      {level === "B2" && data && (
-        <p className="mt-4 rounded-2xl bg-[var(--surface2)] px-4 py-3 font-bold">
-          الدفعة الخامسة: 6 بطاقات <span dir="ltr">Teil 1 — Über Erfahrungen sprechen</span> بصيغته الحقيقية: تختار موضوعًا واحدًا من سبعة
-          (كتاب، فيلم، رحلة، حدث موسيقي، حدث رياضي، شخص مهم، تجربة مهمة)، تتكلم حوالي دقيقة ونصف، ثم يطرح شريكك أسئلة — 25 نقطة.
-          أنجزت {new Set(data.attempts.filter((a) => a.exerciseId.startsWith("b2-batch5-teil1")).map((a) => a.exerciseId)).size} من 6.
-          الدفعة الثالثة: 12 بطاقة <span dir="ltr">Diskussion</span> (Teil 2) + 8 مهام <span dir="ltr">Planung</span> (Teil 3) —
-          أنجزت {new Set(data.attempts.filter((a) => a.exerciseId.startsWith("b2-batch3-") && !a.exerciseId.includes("schreiben")).map((a) => a.exerciseId)).size} من 20.
-        </p>
-      )}
-      {level === "B1" && data && (
-        <p className="mt-4 rounded-2xl bg-[var(--surface2)] px-4 py-3 font-bold leading-relaxed">
-          الدفعة الثانية B1 بصيغة telc الحقيقية: <span dir="ltr">Teil 1</span> تعارف (15 نقطة) — أنجزت {new Set(data.attempts.filter((a) => a.exerciseId.startsWith("b1-batch2-teil1")).map((a) => a.exerciseId)).size} من 6؛
-          <span dir="ltr"> Teil 2</span> محادثة موضوع ببطاقتي رأي <span dir="ltr">A/B</span> وتجربة شخصية (30 نقطة، ماشي عرض Präsentation) — أنجزت {new Set(data.attempts.filter((a) => a.exerciseId.startsWith("b1-batch2-teil2")).map((a) => a.exerciseId)).size} من 24؛
-          <span dir="ltr"> Teil 3</span> تخطيط مشترك (30 نقطة) — أنجزت {new Set(data.attempts.filter((a) => a.exerciseId.startsWith("b1-batch2-teil3")).map((a) => a.exerciseId)).size} من 24.
-          لكل بطاقة نقاط مساعدة وعبارات بشرح الدارجة ونموذج إجابة قصير للحفظ يظهر بعد محاولتك أو عند الطلب.
-          والدفعة الرابعة زادت 18 بطاقة جديدة (تعارف 4 + محادثة موضوع 7 + تخطيط 7) بمواضيع جديدة كالجيرة والإصلاح والملل —
-          أنجزت {new Set(data.attempts.filter((a) => a.exerciseId.startsWith("b1-batch4-teil")).map((a) => a.exerciseId)).size} من 18.
-          {!data.personal && " سجّل الدخول باش يتحسب تقدّمك في العدّادات."}
-        </p>
-      )}
-      <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="تصفية أجزاء المحادثة">
-        {(level === "B1"
-          ? [{ t: 0, label: "الكل" }, { t: 1, label: "Teil 1 · تعارف" }, { t: 2, label: "Teil 2 · محادثة موضوع" }, { t: 3, label: "Teil 3 · تخطيط مشترك" }]
-          : [{ t: 0, label: "الكل" }, { t: 1, label: "Teil 1 · تجربة" }, { t: 2, label: "Teil 2 · Diskussion" }, { t: 3, label: "Teil 3 · Planung" }])
-          .filter((f) => f.t === 0 || allCards.some((c) => c.teil === f.t))
-          .map((f) => (
-            <button key={f.t} onClick={() => setTeilFilter(f.t)} aria-pressed={teilFilter === f.t}
-              className={`rounded-full px-4 py-2 font-black ${teilFilter === f.t ? "bg-[var(--terra)] text-white" : "border border-[var(--border)] bg-[var(--surface)]"}`}>
-              {f.label} ({f.t === 0 ? allCards.length : allCards.filter((c) => c.teil === f.t).length})
-            </button>
-          ))}
-      </div>
-      <div className="mt-3 grid gap-2 sm:grid-cols-2" role="group" aria-label="اختيار بطاقة المحادثة">
-        {cards.map((c) => (
-          <button key={c.id} onClick={() => { setCardId(c.id); evaluate.reset(); setPrepStarted(false); }}
-            className={`rounded-2xl px-4 py-2.5 text-start font-bold ${c.id === card.id ? "bg-[var(--accent)] text-[var(--on-accent)]" : "border border-[var(--border)] bg-[var(--surface)]"}`}>
-            <span className="block text-xs opacity-80" dir="ltr">Teil {c.teil} · {c.points} Punkte{c.id.startsWith("b1-batch2") ? " · الدفعة الثانية B1" : c.id.includes("batch5") ? " · الدفعة الخامسة" : c.id.includes("batch3") ? " · الدفعة الثالثة" : ""}</span>
-            {c.titleAr}
-          </button>
+        {[1, 2, 3].filter((teil) => teilFilter === 0 || teilFilter === teil).map((teil) => (
+          <div key={teil} className="mt-5">
+            <h3 className="flex flex-wrap items-center gap-2 text-lg font-black">
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--plum)] font-black text-white" dir="ltr">{teil}</span>
+              <span dir="ltr">Teil {teil}</span> ·{" "}
+              {level === "B1"
+                ? ["Einander kennenlernen — التعارف", "Über ein Thema sprechen — محادثة موضوع ببطاقتي رأي", "Gemeinsam etwas planen — تخطيط مشترك"][teil - 1]
+                : ["Über Erfahrungen sprechen — الكلام عن تجربة", "Diskussion — مناقشة رأي", "Gemeinsam etwas planen — تخطيط مشترك"][teil - 1]}
+              <span className="text-sm font-bold text-[var(--dim)]">
+                {allCards.filter((c) => c.teil === teil).length} موضوعًا
+                {data ? <> · أنجزت {allCards.filter((c) => c.teil === teil && data.attempts.some((a) => a.exerciseId === c.id)).length}</> : null}
+              </span>
+            </h3>
+            <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3" role="group" aria-label={`مواضيع Teil ${teil}`}>
+              {cards.filter((c) => c.teil === teil).map((c) => {
+                const doneCard = !!data?.attempts.some((a) => a.exerciseId === c.id);
+                const selected = c.id === card.id;
+                return (
+                  <button key={c.id}
+                    onClick={() => {
+                      setCardId(c.id); evaluate.reset(); setPrepStarted(false);
+                      document.getElementById("sprechen-training")?.scrollIntoView({ behavior: "smooth", block: "start" });
+                    }}
+                    aria-pressed={selected}
+                    className={`rounded-3xl p-4 text-start shadow-sm transition hover:shadow-md ${selected
+                      ? "border-2 border-[var(--plum)] bg-[var(--surface)] ring-2 ring-[var(--gold)]"
+                      : "border border-[var(--border)] bg-[var(--surface)]"}`}>
+                    <span className="flex items-center justify-between gap-2 text-xs font-black text-[var(--terra)]" dir="ltr">
+                      <span>{c.points} Punkte · ca. {c.speakMinutes} Min.</span>
+                      <span className={`rounded-full px-2 py-0.5 ${doneCard ? "bg-[var(--good)] text-white" : "bg-[var(--surface2)] text-[var(--dim)]"}`} dir="rtl">
+                        {selected ? "مختار للتدرب" : doneCard ? "أنجزته" : "جديد"}
+                      </span>
+                    </span>
+                    <span className="mt-1.5 block font-black leading-snug" dir="ltr" lang="de">{c.titleDe}</span>
+                    <span className="mt-0.5 block font-bold text-[var(--dim)]">{c.titleAr}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         ))}
-      </div>
+      </section>
 
-      <section className="mt-4 rounded-3xl border-2 border-[var(--gold)] bg-[var(--surface)] p-5">
+      <section id="sprechen-training" className="mt-6 scroll-mt-32 rounded-3xl border-2 border-[var(--gold)] bg-[var(--surface)] p-5">
         <h2 className="text-lg font-black" dir="ltr" lang="de">{card.titleDe}</h2>
         <p dir="ltr" lang="de" className="mt-2 text-[17px] leading-8">{card.taskDe}</p>
         <p className="mt-2 font-bold leading-relaxed text-[var(--dim)]">{card.taskAr}</p>
@@ -3404,6 +3382,48 @@ function SprechenView({ level, data, setMood, onSaved, goPartner, goCommunity }:
         <ModelAnswer key={card.id} text={card.modelAnswer} noteAr={card.modelNoteAr} autoShow={!!fb} />
       )}
       {fb && <SpeakingFeedbackView fb={fb} points={card.points} />}
+      <section className="zellige mt-4 flex flex-wrap items-center gap-3 rounded-[2rem] bg-[var(--panel)] p-5 text-[var(--panel-text)] shadow-lg">
+        <div className="min-w-0 flex-1">
+          <h2 className="text-xl font-black">شريك محادثة Sprechen ذكي — ياسمين</h2>
+          <p className="mt-1 font-bold leading-relaxed opacity-90">
+            تكلّم بصوتك بالألمانية (أو اكتب) وياسمين ترد عليك بمستوى {level} وتسولك أسئلة متابعة بحال شريك الامتحان:
+            محادثة حرة بتصحيح لطيف بالدارجة، أو محاكاة شفهي كاملة بأجزائها الثلاثة وتقييم /75 في النهاية.
+          </p>
+        </div>
+        <button onClick={goPartner} className="flex items-center gap-2 rounded-full bg-[var(--gold)] px-6 py-3 font-black text-[#1e2a22] shadow">
+          <MessagesSquare size={18} /> ابدأ المحادثة
+        </button>
+      </section>
+      <section className="mt-4 flex flex-wrap items-center gap-3 rounded-[2rem] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm">
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#1faa59] text-white">
+          <MessageCircle size={24} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="font-black">وجد شريك Sprechen حقيقي في مجموعة واتساب</h2>
+          <p className="font-bold text-[var(--dim)]">تعاون واستفسارات وشركاء محادثة في مستواك {level} — المجموعة قيد الإنشاء وستُفتح قريبًا.</p>
+        </div>
+        <WhatsAppButton onOpenCommunity={goCommunity} label="مجموعة أطلس Deutsch على واتساب" />
+      </section>
+      {level === "B2" && data && (
+        <p className="mt-4 rounded-2xl bg-[var(--surface2)] px-4 py-3 font-bold">
+          الدفعة الخامسة: 6 بطاقات <span dir="ltr">Teil 1 — Über Erfahrungen sprechen</span> بصيغته الحقيقية: تختار موضوعًا واحدًا من سبعة
+          (كتاب، فيلم، رحلة، حدث موسيقي، حدث رياضي، شخص مهم، تجربة مهمة)، تتكلم حوالي دقيقة ونصف، ثم يطرح شريكك أسئلة — 25 نقطة.
+          أنجزت {new Set(data.attempts.filter((a) => a.exerciseId.startsWith("b2-batch5-teil1")).map((a) => a.exerciseId)).size} من 6.
+          الدفعة الثالثة: 12 بطاقة <span dir="ltr">Diskussion</span> (Teil 2) + 8 مهام <span dir="ltr">Planung</span> (Teil 3) —
+          أنجزت {new Set(data.attempts.filter((a) => a.exerciseId.startsWith("b2-batch3-") && !a.exerciseId.includes("schreiben")).map((a) => a.exerciseId)).size} من 20.
+        </p>
+      )}
+      {level === "B1" && data && (
+        <p className="mt-4 rounded-2xl bg-[var(--surface2)] px-4 py-3 font-bold leading-relaxed">
+          الدفعة الثانية B1 بصيغة telc الحقيقية: <span dir="ltr">Teil 1</span> تعارف (15 نقطة) — أنجزت {new Set(data.attempts.filter((a) => a.exerciseId.startsWith("b1-batch2-teil1")).map((a) => a.exerciseId)).size} من 6؛
+          <span dir="ltr"> Teil 2</span> محادثة موضوع ببطاقتي رأي <span dir="ltr">A/B</span> وتجربة شخصية (30 نقطة، ماشي عرض Präsentation) — أنجزت {new Set(data.attempts.filter((a) => a.exerciseId.startsWith("b1-batch2-teil2")).map((a) => a.exerciseId)).size} من 24؛
+          <span dir="ltr"> Teil 3</span> تخطيط مشترك (30 نقطة) — أنجزت {new Set(data.attempts.filter((a) => a.exerciseId.startsWith("b1-batch2-teil3")).map((a) => a.exerciseId)).size} من 24.
+          لكل بطاقة نقاط مساعدة وعبارات بشرح الدارجة ونموذج إجابة قصير للحفظ يظهر بعد محاولتك أو عند الطلب.
+          والدفعة الرابعة زادت 18 بطاقة جديدة (تعارف 4 + محادثة موضوع 7 + تخطيط 7) بمواضيع جديدة كالجيرة والإصلاح والملل —
+          أنجزت {new Set(data.attempts.filter((a) => a.exerciseId.startsWith("b1-batch4-teil")).map((a) => a.exerciseId)).size} من 18.
+          {!data.personal && " سجّل الدخول باش يتحسب تقدّمك في العدّادات."}
+        </p>
+      )}
       {/* مساعد أطلس: بطاقات تدريب Sprechen فقط — محاكاة ياسمين بلا مساعد */}
       <SpeakingAssistant
         level={level}

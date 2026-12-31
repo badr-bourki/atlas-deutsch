@@ -15,17 +15,20 @@
 
 :root {
   color-scheme: light dark;
-  --bg: #f6efe3;
+  --bg: #f7f0e1;
   --surface: #fffdf8;
-  --surface2: #f1e7d3;
-  --text: #1e2a22;
-  --dim: #6b7a6e;
-  --border: #e3d5ba;
+  --surface2: #f3e6cf;
+  --text: #22303a;
+  --dim: #68757c;
+  --border: #e0cda8;
   --accent: #14532d;
   --on-accent: #fdf6e3;
-  --terra: #c0562f;
+  --terra: #bc4f28;
   --gold: #d9a441;
-  --panel: #0e3b26;
+  --night: #173a4d;
+  --sky: #2e6f8e;
+  --plum: #8a2f4b;
+  --panel: #173a4d;
   --panel-text: #fdf6e3;
   --good: #1e9e6a;
   --bad: #c0392b;
@@ -39,15 +42,16 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #12211a;
-    --surface: #1a2e23;
-    --surface2: #223a2c;
+    --bg: #101c26;
+    --surface: #182635;
+    --surface2: #203242;
     --text: #f3ecdc;
-    --dim: #a8b8a6;
-    --border: #33503e;
+    --dim: #a9bcc4;
+    --border: #2e4557;
     --accent: #d9a441;
-    --on-accent: #1e2a22;
-    --panel: #0a2a1b;
+    --on-accent: #22303a;
+    --terra: #e07a4e;
+    --panel: #0d2733;
   }
 }
 
@@ -68,6 +72,51 @@ body {
   button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) {
     min-height: 2.25rem;
   }
+  button {
+    font: inherit;
+    line-height: 1.35;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button:disabled { cursor: not-allowed; }
+  button svg { flex-shrink: 0; }
+}
+
+/* نظام أزرار موحّد: كل زر كبسولة (rounded-full) بنفس المحاذاة والتباعد والحالات،
+   حتى ينسجم النص مع الأيقونة في كل الموقع. نستثني الأزرار المخفية تجاوبيًا
+   حتى لا نكسر إخفاءها على الهاتف/الحاسوب. */
+button[class*="rounded-full"]:not([class*="hidden"]) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 2.5rem;
+  text-align: center;
+  vertical-align: middle;
+  transition: filter .15s ease, transform .12s ease, background-color .15s ease, box-shadow .15s ease;
+}
+button[class*="rounded-full"]:not([class*="hidden"]):not(:disabled):hover { filter: brightness(1.07); }
+button[class*="rounded-full"]:not([class*="hidden"]):not(:disabled):active { transform: translateY(1px) scale(.99); }
+button[class*="rounded-full"]:disabled { opacity: .45; }
+/* بطاقات وخيارات التمارين: نفس إيقاع الحركة دون تغيير تخطيطها */
+button[class*="rounded-3xl"], button[class*="rounded-2xl"] {
+  transition: box-shadow .15s ease, transform .12s ease, border-color .15s ease, background-color .15s ease;
+}
+button[class*="rounded-3xl"]:not(:disabled):active,
+button[class*="rounded-2xl"]:not(:disabled):active { transform: scale(.995); }
+@media (prefers-reduced-motion: reduce) {
+  button[class*="rounded-full"], button[class*="rounded-3xl"], button[class*="rounded-2xl"] { transition: none; }
+  button[class*="rounded-full"]:active, button[class*="rounded-3xl"]:active,
+  button[class*="rounded-2xl"]:active { transform: none; }
+}
+
+/* نافذة الفيديو التوضيحي */
+@keyframes modal-in { from { opacity: 0; transform: translateY(14px) scale(.97); } to { opacity: 1; transform: none; } }
+.modal-in { animation: modal-in .3s ease both; }
+@keyframes backdrop-in { from { opacity: 0; } to { opacity: 1; } }
+.backdrop-in { animation: backdrop-in .25s ease both; }
+@media (prefers-reduced-motion: reduce) {
+  .modal-in, .backdrop-in { animation: none; }
 }
 
 /* حركات أسد الأطلس */
@@ -142,7 +191,7 @@ body {
   .film-scene, .film-row { animation: none; }
 }
 
-/* شريط تنقل زجاجي: أخضر الأطلس بشفافية وتشويش خلفي */
+/* شريط تنقل زجاجي: أزرق ليلي يكسر هيمنة الأخضر، بشفافية وتشويش خلفي */
 .nav-glass {
   background: color-mix(in srgb, var(--panel) 88%, transparent);
   backdrop-filter: blur(14px) saturate(1.2);
