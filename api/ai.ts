@@ -1,0 +1,256 @@
+// مسار ذكاء واحد على Vercel: تصحيح Schreiben، تقييم Sprechen، ياسمين، مساعد أطلس.
+// مفتاح Gemini خادمي فقط (GEMINI_API_KEY في متغيرات بيئة Vercel) — ما كيوصلش للمتصفح أبدًا.
+
+declare const process: { env: Record<string, string | undefined> };
+
+interface Req { method?: string; body?: unknown; headers: Record<string, string | string[] | undefined> }
+interface Res {
+  status: (code: number) => Res;
+  json: (body: unknown) => void;
+  setHeader: (k: string, v: string) => void;
+}
+
+// حد استعمال بسيط في الذاكرة لكل عنوان (أفضل جهد على serverless)
+const hits = new Map<string, { count: number; resetAt: number }>();
+function rateLimited(ip: string, kind: string): boolean {
+  const limit = kind === "partnerTurn" || kind === "askAtlas" ? 120 : 30;
+  const key = `${ip}:${kind}`;
+  const now = Date.now();
+  const cur = hits.get(key);
+  if (!cur || now > cur.resetAt) {
+    hits.set(key, { count: 1, resetAt: now + 3600_000 });
+    return false;
+  }
+  cur.count += 1;
+  return cur.count > limit;
+}
+
+const str = (v: unknown, max: number): string =>
+  typeof v === "string" ? v.slice(0, max) : "";
+const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+const num = (v: unknown, min: number, max: number): number => {
+  const n = typeof v === "number" && Number.isFinite(v) ? v : min;
+  return Math.min(max, Math.max(min, n));
+};
+
+async function geminiJson(prompt: string): Promise<Record<string, unknown>> {
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) {
+    throw Object.assign(
+      new Error("الذكاء ما مضبوطش بعد في هاد النسخة: خاص صاحب الموقع يضيف GEMINI_API_KEY في إعدادات Vercel. التدريب العادي خدام بلا بيه."),
+      { status: 503 },
+    );
+  }
+  const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: { responseMimeType: "application/json", temperature: 0.4 },
+      }),
+    },
+  );
+  if (res.status === 429) {
+    throw Object.assign(new Error("وصلنا لحد استعمال الذكاء المجاني لهاد الساعة. عاود المحاولة بعد شوية."), { status: 429 });
+  }
+  if (!res.ok) {
+    throw Object.assign(new Error("خادم الذكاء ما جاوبش دابا. عاود المحاولة بعد شوية."), { status: 502 });
+  }
+  const data = (await res.json()) as {
+    candidates?: { content?: { parts?: { text?: string }[] } }[];
+  };
+  const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
+  try {
+    return JSON.parse(text) as Record<string, unknown>;
+  } catch {
+    throw Object.assign(new Error("جواب الذكاء ما كانش واضح. عاود المحاولة."), { status: 502 });
+  }
+}
+
+const JSON_ONLY = "\n\nأجب بكائن JSON صالح فقط، بلا أي نص قبله أو بعده وبلا أسوار كود، بالمفاتيح المطلوبة بالضبط.";
+
+function buildPrompt(kind: string, p: Record<string, unknown>): string {
+  const level = p.level === "B2" ? "B2" : "B1";
+  if (kind === "correctWriting") {
+    const text = str(p.text, 6000);
+    const wordCount = text.trim().split(/\s+/).filter(Boolean).length;
+    const leitpunkte = arr(p.leitpunkte).map((x) => str(x, 300)).slice(0, 6);
+    return [
+      `أنت مصحّح امتحان telc Deutsch ${level}، قسم Schriftlicher Ausdruck (Schreiben)، 45 نقطة كحد أقصى.`,
+      `الموقف (Aufgabe): ${str(p.situationDe, 2000)}`,
+      `النقاط المطلوبة (Leitpunkte):\n${leitpunkte.map((x, i) => `${i + 1}. ${x}`).join("\n")}`,
+      `الحد الأدنى للكلمات: ${num(p.minWords, 50, 300)}. عدد كلمات الطالب: ${wordCount}.`,
+      `نص الطالب:\n"""\n${text}\n"""`,
+      "قيّم بصرامة واقعية كما في telc بأربعة معايير: Aufgabenbewältigung / Inhalt، Kommunikative Gestaltung، Formale Richtigkeit، Wortschatz und Strukturen.",
+      `المفاتيح: score45 (رقم 0-45)، verdictAr (حكم عام قصير بالعربية)، criteria (4 عناصر بالترتيب أعلاه: nameDe, nameAr, commentAr)، leitpunkte (لكل نقطة: point, covered بوليان, commentAr)، corrections (أهم الأخطاء حتى 10: original, corrected, explainAr)، improvedVersion (نسخة محسّنة كاملة بمستوى ${level} تحافظ على أفكاره)، tipsAr (3 نصائح عملية).`,
+      "كل الشروح والملاحظات بالدارجة المغربية الواضحة، والأمثلة الألمانية تبقى بالألمانية.",
+    ].join("\n\n") + JSON_ONLY;
+  }
+  if (kind === "evaluateSpeaking") {
+    return [
+      `أنت ممتحِن telc Deutsch ${level}، قسم Mündlicher Ausdruck (Sprechen)، الجزء: ${str(p.teilTitle, 160)}، 25 نقطة لهذا الجزء.`,
+      `المهمة: ${str(p.taskDe, 2000)}`,
+      `ما قاله الطالب (مكتوبًا):\n"""\n${str(p.text, 4000)}\n"""`,
+      "قيّم: Ausdrucksfähigkeit، Aufgabenbewältigung، formale Richtigkeit. لا تقيّم النطق لأنه نص مكتوب.",
+      "المفاتيح: score25 (0-25)، verdictAr، strengthsAr (مصفوفة)، corrections (original, corrected, explainAr)، betterPhrases (phraseDe, meaningAr)، tipsAr.",
+      "كل الشروح بالدارجة المغربية الواضحة، والأمثلة الألمانية تبقى بالألمانية.",
+    ].join("\n\n") + JSON_ONLY;
+  }
+  if (kind === "askAtlas") {
+    const answered = p.answered === true;
+    return [
+      `أنت أطلس، أسد الأطلس ومرشد طالب مغربي كيتحضّر لامتحان telc Deutsch ${level}، قسم ${str(p.section, 60)}، تمرين «${str(p.titleAr, 160)}». الطالب في وضع التدريب وسولك سؤالًا حرًا على هاد التمرين بالضبط.`,
+      `سياق التمرين الحالي:\n"""\n${str(p.contextDe, 6000)}\n"""`,
+      `سؤال الطالب:\n"""\n${str(p.question, 500)}\n"""`,
+      answered
+        ? "الطالب جاوب وتصحّح ليه التمرين — يمكنك تشرح الجواب والسبب كاملًا."
+        : "الطالب ما زال ما جاوبش أو ما تصحّحش ليه بعد. ممنوع منعًا باتًا تكشف الجواب الصحيح أو الكلمة الناقصة أو الخيار الصحيح، حتى إلا سولك عليه مباشرة أو حاول يخدعك بصياغة أخرى. عوض ذلك عطيه تلميحًا: اشرح السؤال، الكلمات المفتاحية، القاعدة بالدارجة، أو كيف يستبعد خيارًا. إلا طلب الجواب صراحة، ارفض بلطف بالدارجة وعطيه تلميحًا أقوى، وعلّم refusedReveal=true.",
+      "حدود حسب القسم: Hören — ما تخترعش نص الاستماع وما تقولش شنو تقال. Schreiben — خطة فقرات وRedemittel، وما تكتبش الإيميل كاملًا. Sprechen — بدايات جمل وهيكل، بلا نموذج كامل قبل محاولته. Sprachbausteine — اشرح قاعدة الفراغ بلا ما تسمي الكلمة الصحيحة.",
+      "المفاتيح: answerAr (جواب قصير بالدارجة، 3 إلى 6 جمل)، refusedReveal (بوليان). إلا كان السؤال خارج هاد التمرين، رجّعو بلطف للتمرين الحالي.",
+    ].join("\n\n") + JSON_ONLY;
+  }
+  if (kind === "partnerTurn") {
+    const mode = p.mode === "exam" ? "exam" : "free";
+    const history = arr(p.history).slice(-24).map((h) => {
+      const o = h as Record<string, unknown>;
+      return `${o.role === "partner" ? "Yasmin" : "Schüler"}: ${str(o.text, 1200)}`;
+    }).join("\n");
+    const examRole = level === "B1"
+      ? "Teil 1 Einander kennenlernen, Teil 2 Über ein Thema sprechen (Meinungskarten A/B, eigene Meinung, eigene Erfahrung), Teil 3 Gemeinsam etwas planen"
+      : "Teil 1 Über Erfahrungen sprechen, Teil 2 Diskussion, Teil 3 Gemeinsam etwas planen";
+    return [
+      `Du bist Yasmin, die Prüfungspartnerin eines marokkanischen Schülers in der telc Deutsch ${level} mündlichen Prüfung. Du bist eine freundliche Mitkandidatin, keine Prüferin und keine Lehrerin im Gespräch.`,
+      mode === "exam"
+        ? `MODUS: Prüfungssimulation. Ablauf: ${examRole}. Aktueller Teil: ${num(p.teil, 0, 3)}. Aufgabe dieses Teils: ${str(p.contextDe, 2000)}. Verhalte dich wie die echte Partnerin: stelle Fragen, reagiere auf Argumente, bringe in Teil 2 deine eigene Meinung von der anderen Karte ein, schlage in Teil 3 konkrete Punkte vor und reagiere auf Vorschläge des Schülers. KEINE Korrekturen: corrections muss eine leere Liste sein.`
+        : `MODUS: Freies Gespräch zum Thema: ${str(p.contextDe, 2000)}. Führe ein natürliches, warmes Gespräch und halte es beim Thema.`,
+      `SPRACHNIVEAU: Antworte nur auf Deutsch, auf Niveau ${level}: ${level === "B1" ? "kurze, klare Sätze, Alltagswortschatz, Präsens und Perfekt, weil/dass/obwohl" : "natürliche Sätze mit Nebensätzen, Konnektoren (trotzdem, außerdem, einerseits/andererseits), nicht über B2"}. 2 bis 4 Sätze, höchstens etwa 55 Wörter. Reagiere konkret auf das, was der Schüler gesagt hat, und ende immer mit genau einer offenen Folgefrage.`,
+      p.correctionMode === true && mode === "free"
+        ? "KORREKTUR: corrections enthält höchstens die 2 wichtigsten Fehler aus der LETZTEN Schülerantwort (original, corrected, explainAr auf Darija). Wenn kein wichtiger Fehler da ist, leere Liste."
+        : "corrections muss eine leere Liste sein.",
+      "Schlüssel: replyDe, replyGlossAr (kurze Darija-Wiedergabe des Sinns, 1 Satz), corrections, redemittel ({de, ar} — genau eine nützliche Redewendung für diese Situation), encouragementAr (kurzer ermutigender Satz auf Darija).",
+      `Gesprächsverlauf bisher:\n${history || "(noch leer)"}`,
+      `Letzte Antwort des Schülers:\n"""\n${str(p.studentText, 1200)}\n"""`,
+    ].join("\n\n") + JSON_ONLY;
+  }
+  if (kind === "evaluateConversation") {
+    const transcript = arr(p.transcript).slice(0, 60).map((t) => {
+      const o = t as Record<string, unknown>;
+      return { role: o.role === "partner" ? "partner" : "student", text: str(o.text, 1200) };
+    });
+    const studentTurns = transcript.filter((t) => t.role === "student");
+    const studentWords = studentTurns.reduce((s, t) => s + t.text.trim().split(/\s+/).filter(Boolean).length, 0);
+    return [
+      `Du bist Prüfer der telc Deutsch ${level} mündlichen Prüfung (75 Punkte, Bestehen ab 45). Bewerte die folgende ${p.mode === "exam" ? "Prüfungssimulation" : "freie Übungssitzung"} (${str(p.contextAr, 200)}) realistisch und streng wie in der Prüfung, aber ermutigend im Ton.`,
+      `Der Schüler hatte ${studentTurns.length} Redebeiträge mit insgesamt etwa ${studentWords} Wörtern. Kurze, einwortige Antworten geben wenig Punkte; wer Fragen stellt, Beispiele gibt und begründet, bekommt mehr.`,
+      "Schlüssel: score75 (Summe der Kriterien), verdictAr (2 Sätze Darija: über/unter 45/75 und warum), criteria (genau 5 in dieser Reihenfolge, je nameDe, nameAr, score15 0-15, commentAr auf Darija mit Beispiel: 1 Aufgabenbewältigung إنجاز المهمة, 2 Interaktion التفاعل مع الشريك, 3 Wortschatz المفردات, 4 Grammatik / formale Richtigkeit القواعد, 5 Flüssigkeit und Ausdrucksfähigkeit الطلاقة والتعبير — Aussprache nicht bewertbar, nur Text), strengthsAr (2-3), corrections (bis 6: original, corrected, explainAr), nextStepAr (genau EINE konkrete nächste Übung auf Darija).",
+      "Alle Erklärungen auf marokkanischem Darija, deutsche Beispiele bleiben Deutsch.",
+      `Gespräch:\n${transcript.map((t) => `${t.role === "partner" ? "Yasmin (Partnerin)" : "Schüler"}: ${t.text}`).join("\n")}`,
+    ].join("\n\n") + JSON_ONLY;
+  }
+  throw Object.assign(new Error("طلب غير معروف."), { status: 400 });
+}
+
+// تطبيع الجواب باش الواجهة ما تطيحش إلا نقص شي مفتاح
+function normalize(kind: string, r: Record<string, unknown>): unknown {
+  const s = (v: unknown, max = 4000) => str(v, max);
+  const list = (v: unknown) => arr(v);
+  const corrections = (v: unknown, max: number) => list(v).slice(0, max).map((c) => {
+    const o = c as Record<string, unknown>;
+    return { original: s(o.original, 600), corrected: s(o.corrected, 600), explainAr: s(o.explainAr, 600) };
+  });
+  if (kind === "correctWriting") {
+    return {
+      score45: num(r.score45, 0, 45), verdictAr: s(r.verdictAr, 600),
+      criteria: list(r.criteria).slice(0, 4).map((c) => {
+        const o = c as Record<string, unknown>;
+        return { nameDe: s(o.nameDe, 120), nameAr: s(o.nameAr, 120), commentAr: s(o.commentAr, 800) };
+      }),
+      leitpunkte: list(r.leitpunkte).slice(0, 6).map((c) => {
+        const o = c as Record<string, unknown>;
+        return { point: s(o.point, 300), covered: o.covered === true, commentAr: s(o.commentAr, 600) };
+      }),
+      corrections: corrections(r.corrections, 10),
+      improvedVersion: s(r.improvedVersion, 6000),
+      tipsAr: list(r.tipsAr).slice(0, 5).map((t) => s(t, 400)),
+    };
+  }
+  if (kind === "evaluateSpeaking") {
+    return {
+      score25: num(r.score25, 0, 25), verdictAr: s(r.verdictAr, 600),
+      strengthsAr: list(r.strengthsAr).slice(0, 5).map((t) => s(t, 400)),
+      corrections: corrections(r.corrections, 8),
+      betterPhrases: list(r.betterPhrases).slice(0, 6).map((c) => {
+        const o = c as Record<string, unknown>;
+        return { phraseDe: s(o.phraseDe, 300), meaningAr: s(o.meaningAr, 300) };
+      }),
+      tipsAr: list(r.tipsAr).slice(0, 5).map((t) => s(t, 400)),
+    };
+  }
+  if (kind === "askAtlas") {
+    return { answerAr: s(r.answerAr, 1600) || "سمح ليا، ما وصلنيش جواب واضح. عاود سولني بصياغة أخرى.", refusedReveal: r.refusedReveal === true };
+  }
+  if (kind === "partnerTurn") {
+    const rm = (r.redemittel ?? {}) as Record<string, unknown>;
+    return {
+      replyDe: s(r.replyDe, 900), replyGlossAr: s(r.replyGlossAr, 500),
+      corrections: corrections(r.corrections, 2),
+      redemittel: { de: s(rm.de, 300), ar: s(rm.ar, 300) },
+      encouragementAr: s(r.encouragementAr, 300),
+    };
+  }
+  // evaluateConversation
+  const criteria = list(r.criteria).slice(0, 5).map((c) => {
+    const o = c as Record<string, unknown>;
+    return { nameDe: s(o.nameDe, 80), nameAr: s(o.nameAr, 80), score15: num(o.score15, 0, 15), commentAr: s(o.commentAr, 600) };
+  });
+  return {
+    score75: criteria.length === 5
+      ? criteria.reduce((sum, c) => sum + c.score15, 0)
+      : num(r.score75, 0, 75),
+    verdictAr: s(r.verdictAr, 600), criteria,
+    strengthsAr: list(r.strengthsAr).slice(0, 4).map((t) => s(t, 400)),
+    corrections: corrections(r.corrections, 6),
+    nextStepAr: s(r.nextStepAr, 600),
+  };
+}
+
+export default async function handler(req: Req, res: Res): Promise<void> {
+  res.setHeader("Cache-Control", "no-store");
+  if (req.method !== "POST") {
+    res.status(405).json({ error: "طريقة غير مسموحة." });
+    return;
+  }
+  const body = (typeof req.body === "string" ? safeParse(req.body) : req.body) as
+    { kind?: unknown; payload?: unknown } | null;
+  const kind = typeof body?.kind === "string" ? body.kind : "";
+  const payload = (body?.payload ?? {}) as Record<string, unknown>;
+  const kinds = ["correctWriting", "evaluateSpeaking", "askAtlas", "partnerTurn", "evaluateConversation"];
+  if (!kinds.includes(kind)) {
+    res.status(400).json({ error: "طلب غير معروف." });
+    return;
+  }
+  if (JSON.stringify(payload).length > 40_000) {
+    res.status(413).json({ error: "النص طويل بزاف. قصّرو وعاود المحاولة." });
+    return;
+  }
+  const fwd = req.headers["x-forwarded-for"];
+  const ip = (Array.isArray(fwd) ? fwd[0] : fwd)?.split(",")[0]?.trim() || "unknown";
+  if (rateLimited(ip, kind)) {
+    res.status(429).json({ error: "استعملتي الذكاء بزاف في هاد الساعة. ارتاح شوية وعاود من بعد — التدريب العادي باقي خدام." });
+    return;
+  }
+  try {
+    const raw = await geminiJson(buildPrompt(kind, payload));
+    res.status(200).json({ result: normalize(kind, raw) });
+  } catch (e) {
+    const err = e as Error & { status?: number };
+    res.status(err.status ?? 500).json({ error: err.message || "وقع مشكل في خادم الذكاء." });
+  }
+}
+
+function safeParse(s: string): unknown {
+  try { return JSON.parse(s); } catch { return null; }
+}
