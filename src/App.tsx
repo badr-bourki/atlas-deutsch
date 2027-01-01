@@ -4355,7 +4355,7 @@ function PdfsView({ data, onSaved }: { data: State; onSaved: () => void }) {
         <section className="mt-5 overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--surface)]">
           <h3 className="p-4 font-black">{open.title}</h3>
           <div className="h-[70vh]">
-            <iframe src={open.url} title={`عارض PDF: ${open.title}`} className="h-full w-full border-0" />
+            <iframe src={open.url} title={`عارض PDF: ${open.title}`} className="h-full w-full border-0" referrerPolicy="no-referrer" sandbox="" />
           </div>
         </section>
       )}

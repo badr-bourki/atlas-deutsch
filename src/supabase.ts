@@ -7,7 +7,7 @@ const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 
 export const supabaseConfigured = Boolean(url && anonKey);
 export const supabase: SupabaseClient | null = supabaseConfigured
-  ? createClient(url as string, anonKey as string)
+  ? createClient(url as string, anonKey as string, { auth: { flowType: "pkce" } })
   : null;
 
 export async function currentUser(): Promise<User | null> {

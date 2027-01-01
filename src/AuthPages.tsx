@@ -21,7 +21,8 @@ function friendlyError(message: string): string {
   const m = message.toLowerCase();
   if (m.includes("invalid login credentials")) return "البريد أو كلمة المرور غير صحيحة. عاود المحاولة أو استعمل «نسيت كلمة المرور».";
   if (m.includes("email not confirmed")) return "بريدك ما تأكدش بعد. افتح رابط التأكيد في بريدك، أو اطلب رابطًا جديدًا من تحت.";
-  if (m.includes("already registered") || m.includes("already exists")) return "هاد البريد مسجل أصلًا. سجّل الدخول أو استعمل نسيت كلمة المرور.";
+  // رسالة عامة: لا نكشف هل البريد مسجل أصلًا أم لا
+  if (m.includes("already registered") || m.includes("already exists")) return "إلا كان هاد البريد صالحًا، غادي يوصلك رابط تأكيد. وإلا عندك حساب، سجّل الدخول أو استعمل نسيت كلمة المرور.";
   if (m.includes("password should be")) return "كلمة المرور قصيرة بزاف. اختر 8 أحرف على الأقل.";
   if (m.includes("rate limit") || m.includes("too many")) return "محاولات كثيرة في وقت قصير. انتظر شوية وعاود.";
   if (m.includes("provider is not enabled") || m.includes("oauth")) return "تسجيل Google ما مفعّلش بعد في إعدادات الموقع. استعمل البريد وكلمة المرور.";
@@ -111,7 +112,7 @@ export function AuthPage({ initialMode, onTrain, onProfile }: {
       });
       if (error) return fail(error);
       if (data.session) { finish("مرحبًا بيك في Atlas Deutsch! حسابك جاهز وتقدمك غادي يتحفظ."); onProfile(); }
-      else { setNeedsConfirm(true); finish("صيفطنا ليك رابط تأكيد في بريدك. افتحه وارجع سجّل الدخول."); }
+      else { setNeedsConfirm(true); finish("إلا كان هاد البريد صالحًا، صيفطنا ليك رابط تأكيد. افتحه وارجع سجّل الدخول. وإلا عندك حساب أصلًا، سجّل الدخول مباشرة."); }
     } else if (mode === "login") {
       const { error } = await sb.auth.signInWithPassword({ email: email.trim(), password });
       if (error) return fail(error);
@@ -150,7 +151,7 @@ export function AuthPage({ initialMode, onTrain, onProfile }: {
       options: { emailRedirectTo: `${origin}/?view=auth&confirmed=1` },
     });
     if (error) return fail(error);
-    finish("عاودنا صيفطنا رابط تأكيد البريد. شوف حتى مجلد الرسائل غير المرغوبة.");
+    finish("إلا كان هاد البريد مسجلًا وكيحتاج تأكيد، عاودنا صيفطنا الرابط. شوف حتى مجلد الرسائل غير المرغوبة.");
   };
 
   const titles: Record<AuthMode, [string, string]> = {

@@ -5,7 +5,13 @@
 // رمز دعوة عشوائي طويل (16 رمزًا من أبجدية 32 = 80 بت). لا جداول مطلوبة:
 // جداول space_rooms / space_reports في supabase/schema.sql اختيارية للتدقيق،
 // والإبلاغ يحاول الكتابة فيها best-effort ولا يعتمد عليها.
-// لا تسجيل للمكالمة إطلاقًا: الصوت يمرّ مباشرة بين الجهازين (WebRTC P2P).
+// لا تسجيل للمكالمة إطلاقًا: الصوت يمرّ مباشرة بين الجهازين (WebRTC P2P)،
+// والشريك قد يرى عنوان IP العام للطرف الآخر (طبيعة WebRTC المباشر) — نحذّر
+// الطالب من ذلك صراحة في الواجهة.
+// القناة الخاصة (private) مشروطة بمتغير VITE_SPACE_PRIVATE_CHANNEL=true ولا
+// تُفعَّل إلا بعد لصق سياسات realtime.messages من supabase/schema.sql، وإلا
+// رُفض الاشتراك وانكسرت المساحة. الترتيب: لصق SQL ← ضبط المتغير وإعادة
+// النشر ← إطفاء «Allow public access» في إعدادات Realtime.
 // ICE: خوادم STUN عامة فقط، بلا TURN — بعض الشبكات الصارمة (NAT متماثل /
 // جدران شركات) قد تمنع الاتصال المباشر، وعندها تظهر رسالة واضحة.
 //
@@ -163,7 +169,10 @@ const STR = {
     reasons: ["إساءة أو ألفاظ غير لائقة", "سلوك مزعج متكرر", "محتوى غير مناسب", "سبب آخر"],
     reportDetails: "تفاصيل إضافية (اختياري)",
     reportSend: "أرسل الإبلاغ",
-    reportDone: "شكرًا، حُفظ إبلاغك. إذا لم تكن جداول الإبلاغ مفعّلة في الخادم، يبقى الإبلاغ على جهازك فقط. يمكنك أيضًا حظر هذا الطالب وإنهاء الجلسة.",
+    reportDone: "شكرًا، وصل إبلاغك إلى الخادم. يمكنك أيضًا حظر هذا الطالب وإنهاء الجلسة.",
+    reportLocalOnly: "شكرًا. تعذّر إرسال الإبلاغ إلى الخادم الآن، فحُفظ على جهازك فقط. يمكنك حظر هذا الطالب وإنهاء الجلسة.",
+    ipNote: "تنبيه خصوصية: الاتصال مباشر بين الجهازين، لذا قد يرى شريكك عنوان IP العام لاتصالك (كما في أي مكالمة مباشرة). ادخل فقط مع شخص تثق به.",
+    micEnded: "انقطع الميكروفون (ربما فُصلت السماعة). شريكك لا يسمعك الآن — أعد الدخول لاستعمال ميكروفون آخر.",
     confirmBlock: "حظر هذا الطالب على جهازك وإنهاء الجلسة الآن؟ لن تستطيعا الدخول معًا في مساحة من هذا الجهاز بعدها.",
     blockedDone: "حُظر هذا الطالب على جهازك وأُنهيت الجلسة.",
     blockedPeer: "هذا الطالب محظور على جهازك، لذا أُغلقت المساحة.",
@@ -251,7 +260,10 @@ const STR = {
     reasons: ["Beleidigungen oder unangemessene Sprache", "Wiederholt störendes Verhalten", "Unangemessener Inhalt", "Anderer Grund"],
     reportDetails: "Weitere Details (optional)",
     reportSend: "Meldung senden",
-    reportDone: "Danke, deine Meldung wurde gespeichert. Wenn die Meldetabellen auf dem Server nicht aktiviert sind, bleibt die Meldung nur auf deinem Gerät. Du kannst diesen Schüler auch blockieren und die Sitzung beenden.",
+    reportDone: "Danke, deine Meldung ist auf dem Server angekommen. Du kannst diesen Schüler auch blockieren und die Sitzung beenden.",
+    reportLocalOnly: "Danke. Die Meldung konnte gerade nicht an den Server gesendet werden und wurde nur auf deinem Gerät gespeichert. Du kannst diesen Schüler blockieren und die Sitzung beenden.",
+    ipNote: "Datenschutz-Hinweis: Die Verbindung ist direkt zwischen den Geräten, daher kann dein Partner die öffentliche IP-Adresse deines Anschlusses sehen (wie bei jedem direkten Anruf). Tritt nur mit einer Person bei, der du vertraust.",
+    micEnded: "Das Mikrofon wurde getrennt (vielleicht wurde das Headset abgezogen). Dein Partner hört dich jetzt nicht – tritt erneut bei, um ein anderes Mikrofon zu nutzen.",
     confirmBlock: "Diesen Schüler auf deinem Gerät blockieren und die Sitzung jetzt beenden? Ihr könnt danach von diesem Gerät aus keinen gemeinsamen Space mehr betreten.",
     blockedDone: "Dieser Schüler wurde auf deinem Gerät blockiert und die Sitzung beendet.",
     blockedPeer: "Dieser Schüler ist auf deinem Gerät blockiert, der Space wurde daher geschlossen.",
@@ -261,6 +273,7 @@ const STR = {
 } as const;
 
 type Phase = "idle" | "joining" | "waiting" | "connecting" | "connected" | "ended";
+const inRoomPhase = (p: Phase): boolean => p === "joining" || p === "waiting" || p === "connecting" || p === "connected";
 interface PeerInfo { peerId: string; userId: string; name: string; role: "host" | "guest"; joinedAt: number }
 interface TimerState { durationSec: number; startedAt: number | null; accumulatedSec: number; running: boolean }
 interface SyncPayload {
@@ -287,12 +300,25 @@ function fmtTime(sec: number): string {
   const s = Math.max(0, Math.floor(Math.abs(sec)));
   return `${sec < 0 ? "+" : ""}${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 }
-function displayName(user: User): string {
-  const meta = user.user_metadata as Record<string, unknown> | undefined;
-  const name = meta?.full_name ?? meta?.name;
-  if (typeof name === "string" && name.trim()) return name.trim().slice(0, 40);
-  return (user.email?.split("@")[0] ?? "Student").slice(0, 40);
+/** تنقية اسم عرض قادم من الشبكة: بلا رموز تحكم أو تجاوز اتجاه نص. */
+export function sanitizeName(raw: unknown, fallback: string): string {
+  if (typeof raw !== "string") return fallback;
+  const clean = raw.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, 40);
+  return clean || fallback;
 }
+function displayName(user: User, lang: SpaceLang = "ar"): string {
+  const meta = user.user_metadata as Record<string, unknown> | undefined;
+  // لا نشتق اسم العرض من البريد أبدًا: الشريك يرى الاسم فقط.
+  return sanitizeName(meta?.full_name ?? meta?.name, lang === "de" ? "Schüler" : "طالب");
+}
+// ----- تحقق حمولات الشبكة (لا نثق بأي رسالة قادمة) -----
+const isObj = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+const isBoundedStr = (v: unknown, max: number): v is string => typeof v === "string" && v.length <= max;
+const isFinNum = (v: unknown, min: number, max: number): v is number =>
+  typeof v === "number" && Number.isFinite(v) && v >= min && v <= max;
+const MAX_ICE_CANDIDATES = 100;
+const PRIVATE_CHANNEL = (import.meta.env.VITE_SPACE_PRIVATE_CHANNEL as string | undefined) === "true";
 
 export function SpaceView({ lang = "ar", onAuth, initialRoomCode }: SpaceProps) {
   const t = STR[lang];
@@ -326,7 +352,7 @@ export function SpaceView({ lang = "ar", onAuth, initialRoomCode }: SpaceProps) 
   const [reportOpen, setReportOpen] = useState(false);
   const [reportReason, setReportReason] = useState(0);
   const [reportDetails, setReportDetails] = useState("");
-  const [reportDone, setReportDone] = useState(false);
+  const [reportMsg, setReportMsg] = useState("");
   const [, setTick] = useState(0);
 
   // مراجع للحالة داخل معالجات القناة/WebRTC حتى لا تلتقط قيمًا قديمة
@@ -348,6 +374,9 @@ export function SpaceView({ lang = "ar", onAuth, initialRoomCode }: SpaceProps) 
   const makingOfferRef = useRef(false);
   const ignoreOfferRef = useRef(false);
   const candidateQueueRef = useRef<RTCIceCandidateInit[]>([]);
+  const iceCountRef = useRef(0);
+  const startingRef = useRef(false);
+  const msgTimesRef = useRef<number[]>([]);
   const clockOffsetRef = useRef(0); // فرق ساعة المضيف عن ساعتنا (للمؤقّت)
   const syncRef = useRef({ level: "B1" as Level, teil: 1, cardId: null as string | null, timer, turnPeerId: null as string | null });
   const remoteAudioRef = useRef<HTMLAudioElement | null>(null);
@@ -406,6 +435,38 @@ export function SpaceView({ lang = "ar", onAuth, initialRoomCode }: SpaceProps) 
   function broadcast(event: string, payload: Record<string, unknown>) {
     void channelRef.current?.send({ type: "broadcast", event, payload: { from: peerIdRef.current, ...payload } });
   }
+  /** حد معدل الرسائل الواردة: 150 رسالة/10 ثوانٍ كحد أقصى، وما زاد يُتجاهل. */
+  function rateOk(): boolean {
+    const now = Date.now();
+    msgTimesRef.current = msgTimesRef.current.filter((ts) => now - ts < 10_000);
+    if (msgTimesRef.current.length >= 150) return false;
+    msgTimesRef.current.push(now);
+    return true;
+  }
+  /** الرسالة مقبولة فقط إن جاءت من الشريك الحالي المعروف في الحضور. */
+  function fromPeer(payload: unknown): payload is Record<string, unknown> {
+    return isObj(payload) && peerRef.current !== null && payload.from === peerRef.current.peerId;
+  }
+  function validSync(payload: unknown): SyncPayload | null {
+    if (!fromPeer(payload)) return null;
+    const peer = peerRef.current as PeerInfo;
+    if (isHostRef.current || peer.role !== "host") return null; // المزامنة من المضيف فقط
+    const { level: lv, teil: tl, cardId: cid, timer: tm, turnPeerId: turn, sentAt } = payload;
+    if (lv !== "B1" && lv !== "B2") return null;
+    if (tl !== 1 && tl !== 2 && tl !== 3) return null;
+    if (cid !== null && !(isBoundedStr(cid, 80) && SPEAKING_CARDS.some((c) => c.id === cid && c.level === lv && c.teil === tl))) return null;
+    if (!isObj(tm)) return null;
+    if (!isFinNum(tm.durationSec, 30, 3600) || !isFinNum(tm.accumulatedSec, 0, 7200)) return null;
+    if (typeof tm.running !== "boolean") return null;
+    if (!isFinNum(sentAt, Date.now() - 3600_000, Date.now() + 3600_000)) return null;
+    if (tm.startedAt !== null && !isFinNum(tm.startedAt, sentAt - 7200_000, sentAt + 60_000)) return null;
+    if (turn !== null && turn !== peerIdRef.current && turn !== peer.peerId) return null;
+    return {
+      from: peer.peerId, level: lv, teil: tl, cardId: cid as string | null,
+      timer: { durationSec: tm.durationSec, startedAt: tm.startedAt as number | null, accumulatedSec: tm.accumulatedSec, running: tm.running },
+      turnPeerId: turn as string | null, sentAt,
+    };
+  }
   function broadcastSync() {
     if (!isHostRef.current) return;
     const s = syncRef.current;
@@ -441,6 +502,7 @@ export function SpaceView({ lang = "ar", onAuth, initialRoomCode }: SpaceProps) 
       pcRef.current = null;
     }
     candidateQueueRef.current = [];
+    iceCountRef.current = 0;
     setRemoteStream(null); setRemoteMuted(false); setRemoteVideoOn(false);
   }
 
@@ -464,6 +526,8 @@ export function SpaceView({ lang = "ar", onAuth, initialRoomCode }: SpaceProps) 
         e.track.onmute = () => setRemoteVideoOn(false);
         e.track.onunmute = () => setRemoteVideoOn(true);
         e.track.onended = () => setRemoteVideoOn(false);
+      } else if (e.track.kind === "audio") {
+        e.track.onended = () => setRemoteMuted(true);
       }
     };
     pc.onicecandidate = ({ candidate }) => {
@@ -489,29 +553,44 @@ export function SpaceView({ lang = "ar", onAuth, initialRoomCode }: SpaceProps) 
     };
   }
 
-  async function handleSignal(payload: { from: string; to?: string; description?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit }) {
-    if (payload.from === peerIdRef.current) return;
-    if (payload.to && payload.to !== peerIdRef.current) return;
+  async function handleSignal(payload: unknown) {
+    if (!fromPeer(payload)) return; // إشارات من غير الشريك الحالي تُتجاهل
+    if (payload.to !== peerIdRef.current) return;
     const pc = pcRef.current;
     if (!pc) return;
     try {
-      if (payload.description) {
+      if (payload.description !== undefined) {
         const desc = payload.description;
+        if (!isObj(desc) || (desc.type !== "offer" && desc.type !== "answer") || !isBoundedStr(desc.sdp, 30_000)) return;
         const collision = desc.type === "offer"
           && (makingOfferRef.current || pc.signalingState !== "stable");
         ignoreOfferRef.current = !politeRef.current && collision;
         if (ignoreOfferRef.current) return;
-        await pc.setRemoteDescription(desc);
+        await pc.setRemoteDescription({ type: desc.type, sdp: desc.sdp });
         for (const c of candidateQueueRef.current.splice(0)) {
           await pc.addIceCandidate(c).catch(() => undefined);
         }
         if (desc.type === "offer") {
           await pc.setLocalDescription();
-          broadcast("signal", { to: payload.from, description: pc.localDescription?.toJSON() });
+          broadcast("signal", { to: peerRef.current?.peerId, description: pc.localDescription?.toJSON() });
         }
-      } else if (payload.candidate) {
-        if (pc.remoteDescription) await pc.addIceCandidate(payload.candidate);
-        else candidateQueueRef.current.push(payload.candidate);
+      } else if (payload.candidate !== undefined) {
+        const c = payload.candidate;
+        if (!isObj(c) || !isBoundedStr(c.candidate, 1000)) return;
+        if (c.sdpMid !== null && c.sdpMid !== undefined && !isBoundedStr(c.sdpMid, 64)) return;
+        if (c.sdpMLineIndex !== null && c.sdpMLineIndex !== undefined
+          && !(typeof c.sdpMLineIndex === "number" && Number.isInteger(c.sdpMLineIndex) && c.sdpMLineIndex >= 0 && c.sdpMLineIndex <= 32)) return;
+        if (c.usernameFragment !== null && c.usernameFragment !== undefined && !isBoundedStr(c.usernameFragment, 256)) return;
+        if (iceCountRef.current >= MAX_ICE_CANDIDATES) return; // سقف مرشحات ICE
+        iceCountRef.current += 1;
+        const cand: RTCIceCandidateInit = {
+          candidate: c.candidate,
+          sdpMid: (c.sdpMid as string | null | undefined) ?? null,
+          sdpMLineIndex: (c.sdpMLineIndex as number | null | undefined) ?? null,
+          usernameFragment: (c.usernameFragment as string | null | undefined) ?? null,
+        };
+        if (pc.remoteDescription) await pc.addIceCandidate(cand);
+        else if (candidateQueueRef.current.length < MAX_ICE_CANDIDATES) candidateQueueRef.current.push(cand);
       }
     } catch {
       if (!ignoreOfferRef.current) setNotice(t.reconnecting);
@@ -523,10 +602,20 @@ export function SpaceView({ lang = "ar", onAuth, initialRoomCode }: SpaceProps) 
     const channel = channelRef.current;
     const me = userRef.current;
     if (!channel || !me) return;
-    const state = channel.presenceState() as Record<string, PeerInfo[]>;
-    const all = Object.values(state).flat()
-      .filter((p) => p && typeof p.peerId === "string")
-      .sort((a, b) => a.joinedAt - b.joinedAt);
+    const state = channel.presenceState() as Record<string, unknown[]>;
+    const seen = new Set<string>();
+    const all: PeerInfo[] = [];
+    for (const raw of Object.values(state).flat()) {
+      if (!isObj(raw)) continue;
+      const { peerId, userId, name, role, joinedAt } = raw;
+      if (!isBoundedStr(peerId, 64) || !/^[A-Za-z0-9-]+$/.test(peerId) || seen.has(peerId)) continue;
+      if (!isBoundedStr(userId, 64) || !/^[A-Za-z0-9-]+$/.test(userId)) continue;
+      if (role !== "host" && role !== "guest") continue;
+      if (!isFinNum(joinedAt, 0, Date.now() + 3600_000)) continue;
+      seen.add(peerId);
+      all.push({ peerId, userId, name: sanitizeName(name, t.partner), role, joinedAt });
+    }
+    all.sort((a, b) => a.joinedAt - b.joinedAt);
     const myIndex = all.findIndex((p) => p.peerId === peerIdRef.current);
     if (myIndex >= 2) { leaveRoom(t.roomFull, true); return; }
     const other = all.find((p) => p.peerId !== peerIdRef.current) ?? null;
@@ -540,7 +629,7 @@ export function SpaceView({ lang = "ar", onAuth, initialRoomCode }: SpaceProps) 
         setNotice(t.peerLeft);
         if (!isHostRef.current) {
           setHostBoth(true);
-          void channel.track({ peerId: peerIdRef.current, userId: me.id, name: displayName(me), role: "host", joinedAt: joinedAtRef.current });
+          void channel.track({ peerId: peerIdRef.current, userId: me.id, name: displayName(me, lang), role: "host", joinedAt: joinedAtRef.current });
           syncRef.current = { ...syncRef.current, turnPeerId: peerIdRef.current };
           setTurnPeerId(peerIdRef.current);
           setNotice(`${t.peerLeft} ${t.youAreHostNow}`);
@@ -554,7 +643,7 @@ export function SpaceView({ lang = "ar", onAuth, initialRoomCode }: SpaceProps) 
     // مضيفان؟ صاحب peerId الأصغر يبقى مضيفًا (حالة فتح الرابط مرتين)
     if (other.role === "host" && isHostRef.current && other.peerId < peerIdRef.current) {
       setHostBoth(false);
-      void channel.track({ peerId: peerIdRef.current, userId: me.id, name: displayName(me), role: "guest", joinedAt: joinedAtRef.current });
+      void channel.track({ peerId: peerIdRef.current, userId: me.id, name: displayName(me, lang), role: "guest", joinedAt: joinedAtRef.current });
     }
     politeRef.current = isHostRef.current === (other.role === "host")
       ? peerIdRef.current > other.peerId
@@ -577,9 +666,20 @@ export function SpaceView({ lang = "ar", onAuth, initialRoomCode }: SpaceProps) 
     const me = userRef.current;
     if (!me) { onAuth?.(); return; }
     if (!supabase) { setError(t.notConfigured); return; }
+    if (startingRef.current || inRoomPhase(phaseRef.current)) return; // حارس بدء مزدوج
+    startingRef.current = true;
     pendingRef.current = pending;
-    setError(""); setNotice(""); setMicError(false); setReportDone(false);
+    setError(""); setNotice(""); setMicError(false); setReportMsg("");
     setPhaseBoth("joining");
+    // احذف رمز الغرفة من URL فور الدخول حتى لا يبقى في السجل/لقطات الشاشة
+    try {
+      const url = new URL(window.location.href);
+      if (url.searchParams.has("room")) {
+        url.searchParams.delete("room");
+        url.searchParams.set("view", "space");
+        window.history.replaceState(null, "", url);
+      }
+    } catch { /* ignore */ }
 
     let stream: MediaStream | null = null;
     if (!listenOnlyMode) {
@@ -589,12 +689,16 @@ export function SpaceView({ lang = "ar", onAuth, initialRoomCode }: SpaceProps) 
           video: false,
         });
       } catch {
+        startingRef.current = false;
         setPhaseBoth("idle");
         setMicError(true);
         return;
       }
     }
     localStreamRef.current = stream;
+    stream?.getAudioTracks().forEach((track) => {
+      track.onended = () => { setMuted(true); setNotice(t.micEnded); broadcast("state", { muted: true, videoOn: false }); };
+    });
     setLocalStream(stream);
     setListenOnly(listenOnlyMode);
     setMuted(listenOnlyMode);
@@ -619,43 +723,50 @@ export function SpaceView({ lang = "ar", onAuth, initialRoomCode }: SpaceProps) 
     setPeerBoth(null);
 
     const channel = supabase.channel(roomChannelName(pending.code), {
-      config: { broadcast: { self: false }, presence: { key: peerIdRef.current } },
+      config: {
+        broadcast: { self: false },
+        presence: { key: peerIdRef.current },
+        // خاص فقط بعد لصق سياسات realtime.messages وضبط المتغير (انظر رأس الملف)
+        ...(PRIVATE_CHANNEL ? { private: true } : {}),
+      },
     });
     channelRef.current = channel;
     channel
       .on("presence", { event: "sync" }, handlePresenceSync)
-      .on("broadcast", { event: "signal" }, ({ payload }) => { void handleSignal(payload); })
+      .on("broadcast", { event: "signal" }, ({ payload }) => { if (rateOk()) void handleSignal(payload); })
       .on("broadcast", { event: "sync" }, ({ payload }) => {
-        if (!isHostRef.current && payload.from !== peerIdRef.current) applySync(payload as SyncPayload);
+        if (!rateOk()) return;
+        const valid = validSync(payload); // من المضيف الشريك فقط وبحدود صارمة
+        if (valid) applySync(valid);
       })
-      .on("broadcast", { event: "request-sync" }, () => broadcastSync())
+      .on("broadcast", { event: "request-sync" }, ({ payload }) => {
+        if (rateOk() && fromPeer(payload)) broadcastSync();
+      })
       .on("broadcast", { event: "turn" }, ({ payload }) => {
-        syncRef.current = { ...syncRef.current, turnPeerId: payload.turnPeerId };
-        setTurnPeerId(payload.turnPeerId);
+        if (!rateOk() || !fromPeer(payload)) return;
+        const turn = payload.turnPeerId;
+        if (turn !== peerIdRef.current && turn !== peerRef.current?.peerId) return;
+        syncRef.current = { ...syncRef.current, turnPeerId: turn as string };
+        setTurnPeerId(turn as string);
       })
       .on("broadcast", { event: "state" }, ({ payload }) => {
-        if (payload.from !== peerIdRef.current) {
-          setRemoteMuted(Boolean(payload.muted));
-          if (typeof payload.videoOn === "boolean" && !payload.videoOn) setRemoteVideoOn(false);
-        }
+        if (!rateOk() || !fromPeer(payload)) return;
+        if (typeof payload.muted === "boolean") setRemoteMuted(payload.muted);
+        if (payload.videoOn === false) setRemoteVideoOn(false);
       })
       .on("broadcast", { event: "bye" }, ({ payload }) => {
-        if (payload.from !== peerIdRef.current && peerRef.current) handlePresenceSync();
+        if (rateOk() && fromPeer(payload)) handlePresenceSync();
       })
       .subscribe((status) => {
         if (status === "SUBSCRIBED") {
           void channel.track({
-            peerId: peerIdRef.current, userId: me.id, name: displayName(me),
+            peerId: peerIdRef.current, userId: me.id, name: displayName(me, lang),
             role: host ? "host" : "guest", joinedAt: joinedAtRef.current,
           } satisfies PeerInfo);
+          startingRef.current = false;
           setPhaseBoth(peerRef.current ? "connecting" : "waiting");
-          try {
-            const url = new URL(window.location.href);
-            url.searchParams.set("view", "space");
-            url.searchParams.set("room", pending.code);
-            window.history.replaceState(null, "", url);
-          } catch { /* ignore */ }
         } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          startingRef.current = false;
           setError(t.realtimeError);
           teardown(true);
           setPhaseBoth("idle");
@@ -664,6 +775,7 @@ export function SpaceView({ lang = "ar", onAuth, initialRoomCode }: SpaceProps) 
   }
 
   function teardown(stopMedia: boolean) {
+    startingRef.current = false;
     closePeerConnection();
     if (channelRef.current && supabase) void supabase.removeChannel(channelRef.current);
     channelRef.current = null;
@@ -725,6 +837,7 @@ export function SpaceView({ lang = "ar", onAuth, initialRoomCode }: SpaceProps) 
       const cam = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
       const track = cam.getVideoTracks()[0];
       if (!track) throw new Error("no camera");
+      track.onended = () => { setVideoOn(false); broadcast("state", { muted, videoOn: false }); };
       const base = stream ?? new MediaStream();
       base.addTrack(track);
       localStreamRef.current = base;
@@ -769,28 +882,30 @@ export function SpaceView({ lang = "ar", onAuth, initialRoomCode }: SpaceProps) 
     setCardAndResetTimer(c);
   }
   async function submitReport() {
+    // لا نحفظ رمز الغرفة في الإبلاغ المحلي أبدًا (سرّ دخول)
     const record = {
-      at: new Date().toISOString(), roomCode, reason: t.reasons[reportReason],
+      at: new Date().toISOString(), reason: t.reasons[reportReason],
       details: reportDetails.slice(0, 1000), reportedUserId: peer?.userId ?? null,
     };
-    try {
-      const raw = localStorage.getItem(REPORTS_KEY);
-      const list: unknown = raw ? JSON.parse(raw) : [];
-      localStorage.setItem(REPORTS_KEY, JSON.stringify([...(Array.isArray(list) ? list : []), record]));
-    } catch { /* ignore */ }
-    // اختياري: إن وُجد جدول space_reports (انظر schema.sql) يُحفظ الإبلاغ خادميًا.
-    // غيابه لا يكسر شيئًا — يبقى الإبلاغ محليًا كما تقول الرسالة.
+    let serverOk = false;
     if (supabase && user) {
-      try {
-        await supabase.from("space_reports").insert({
-          reporter_id: user.id,
-          reported_user_id: peer?.userId ?? null,
-          reason: record.reason,
-          details: record.details,
-        });
-      } catch { /* best-effort */ }
+      const { error } = await supabase.from("space_reports").insert({
+        reporter_id: user.id,
+        reported_user_id: peer?.userId ?? null,
+        reason: record.reason,
+        details: record.details,
+      });
+      serverOk = !error;
     }
-    setReportDone(true); setReportOpen(false); setReportDetails("");
+    if (!serverOk) {
+      try {
+        const raw = localStorage.getItem(REPORTS_KEY);
+        const list: unknown = raw ? JSON.parse(raw) : [];
+        localStorage.setItem(REPORTS_KEY, JSON.stringify([...(Array.isArray(list) ? list : []), record]));
+      } catch { /* ignore */ }
+    }
+    setReportMsg(serverOk ? t.reportDone : t.reportLocalOnly);
+    setReportOpen(false); setReportDetails("");
   }
   function blockPeer() {
     if (!peer) return;
@@ -832,7 +947,7 @@ export function SpaceView({ lang = "ar", onAuth, initialRoomCode }: SpaceProps) 
       <div aria-live="polite">
         {error && <p className={`${cardBox} mb-4 font-bold`} style={{ ...cardStyle, color: "var(--bad)" }}>{error}</p>}
         {notice && <p className={`${cardBox} mb-4`} style={cardStyle}>{notice}</p>}
-        {reportDone && <p className={`${cardBox} mb-4`} style={cardStyle}>{t.reportDone}</p>}
+        {reportMsg && <p className={`${cardBox} mb-4`} style={cardStyle}>{reportMsg}</p>}
       </div>
 
       {!authChecked ? (
@@ -903,6 +1018,7 @@ export function SpaceView({ lang = "ar", onAuth, initialRoomCode }: SpaceProps) 
           </section>
 
           <p className="text-sm md:col-span-2" style={dimStyle}>{t.privacyNote}</p>
+          <p className="text-sm font-bold md:col-span-2">{t.ipNote}</p>
           <p className="text-sm md:col-span-2" style={dimStyle}>{t.stunNote}</p>
           {phase === "ended" && <p className="font-bold md:col-span-2">{t.ended}</p>}
         </div>
@@ -946,7 +1062,7 @@ export function SpaceView({ lang = "ar", onAuth, initialRoomCode }: SpaceProps) 
                 {videoOn
                   ? <video ref={localVideoRef} autoPlay muted playsInline className="mx-auto aspect-video w-full rounded-xl object-cover" />
                   : <Mic className="mx-auto" size={32} aria-hidden />}
-                <p className="mt-2 font-extrabold">{displayName(user)} ({t.you}){isHost ? ` · ${t.host}` : ""}</p>
+                <p className="mt-2 font-extrabold">{displayName(user, lang)} ({t.you}){isHost ? ` · ${t.host}` : ""}</p>
                 {muted && <p className="text-sm" style={{ color: "var(--bad)" }}>{t.muted}</p>}
                 {turnPeerId === peerIdRef.current && <p className="text-sm font-bold" style={{ color: "var(--accent)" }}>{t.yourTurn}</p>}
               </div>
@@ -981,7 +1097,7 @@ export function SpaceView({ lang = "ar", onAuth, initialRoomCode }: SpaceProps) 
             </div>
             {peer && (
               <div className="mt-3 flex flex-wrap justify-center gap-2">
-                <button type="button" className={btn} style={ghostStyle} onClick={() => { setReportOpen((v) => !v); setReportDone(false); }}>
+                <button type="button" className={btn} style={ghostStyle} onClick={() => { setReportOpen((v) => !v); setReportMsg(""); }}>
                   <Flag size={16} aria-hidden /> {t.report}
                 </button>
                 <button type="button" className={btn} style={ghostStyle} onClick={blockPeer}>

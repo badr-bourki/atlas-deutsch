@@ -1,8 +1,43 @@
--- Atlas Deutsch — مخطط قاعدة البيانات للنسخة السحابية
--- الصق هاد الملف كامل في Supabase → SQL Editor → Run. آمن تعاود تشغيله.
--- كل طالب كيشوف وكيكتب غير بياناته هو (RLS: auth.uid() = user_id).
+-- Atlas Deutsch — مخطط قاعدة البيانات للنسخة السحابية (محصّن أمنيًا)
+-- =====================================================================
+-- تعليمات اللصق (بدر):
+--   1. Supabase → SQL Editor → الصق هاد الملف كاملًا → Run.
+--      آمن تعاود تشغيله (idempotent): ما كيحذفش بيانات الطلاب.
+--   2. بعد نجاحه، حصة الذكاء الدائمة (ai_usage) كتتفعّل تلقائيًا في
+--      الخادم؛ قبل اللصق الخادم كيستعمل حدًا محليًا مؤقتًا بلا كسر.
+--   3. تفعيل قناة Sprechen الخاصة — بالترتيب بالضبط:
+--      أ) الصق هاد الملف أولًا (فيه سياسات realtime.messages).
+--      ب) في Vercel زيد VITE_SPACE_PRIVATE_CHANNEL=true وعاود النشر.
+--      ج) جرّب مساحة بين حسابين وتأكد أنها خدامة.
+--      د) عاد طفي «Allow public access» في Supabase → Realtime → Settings.
+--      إلا طفيتي public access قبل (ب) غادي تنكسر المساحة الحالية، وإلا
+--      فعّلتي المتغير قبل (أ) غادي يُرفض اشتراك القناة.
+--   4. إعدادات يدوية أخرى في لوحة Supabase (ما كيديرهاش SQL):
+--      Authentication → Providers → Email: فعّل Confirm email، وطفي
+--      Anonymous sign-ins إلا ما كنتيش محتاجها. وفعّل CAPTCHA
+--      (Authentication → Bot and Abuse Protection) ضد إنشاء حسابات آلية.
+-- تحذير: هاد الملف كيحذف ويعاود ينشئ غير السياسات المسماة فيه بالضبط.
+-- إلا زدتي بنفسك سياسات admin بأسماء أخرى، غادي تبقى كما هي — راجعها
+-- بنفسك قبل أي حذف، وما تحذفش سياسات ما عارفش علاش تزادت.
+-- =====================================================================
+-- كل طالب كيشوف وكيكتب غير بياناته هو (RLS)، السياسات للمسجلين
+-- المؤكدين فقط (to authenticated + رفض anonymous)، وgrants أقل قدر.
 
 create extension if not exists pgcrypto;
+
+-- مساعد: هل الطلب من مستخدم مسجل غير مجهول؟
+create or replace function public.is_registered_user()
+returns boolean
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+  select auth.uid() is not null
+     and coalesce((auth.jwt() ->> 'is_anonymous')::boolean, false) = false;
+$$;
+revoke all on function public.is_registered_user() from public, anon;
+grant execute on function public.is_registered_user() to authenticated;
 
 -- ملف الطالب
 create table if not exists public.profiles (
@@ -14,7 +49,6 @@ create table if not exists public.profiles (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
--- تحديث آمن إلا كان الجدول موجودًا من نسخة سابقة
 alter table public.profiles add column if not exists target_level text not null default 'B1';
 alter table public.profiles add column if not exists daily_minutes int not null default 30;
 alter table public.profiles add column if not exists updated_at timestamptz not null default now();
@@ -100,89 +134,7 @@ create table if not exists public.pdf_files (
   created_at timestamptz not null default now()
 );
 
--- تفعيل RLS وسياسات صارمة: كل طالب وبياناته فقط
-alter table public.profiles enable row level security;
-alter table public.attempts enable row level security;
-alter table public.progress enable row level security;
-alter table public.mistakes enable row level security;
-alter table public.writings enable row level security;
-alter table public.review_items enable row level security;
-alter table public.pdf_files enable row level security;
-
-do $$
-declare t text;
-begin
-  foreach t in array array['attempts','progress','mistakes','writings','review_items','pdf_files']
-  loop
-    execute format('drop policy if exists %I on public.%I', t || '_own_select', t);
-    execute format('drop policy if exists %I on public.%I', t || '_own_insert', t);
-    execute format('drop policy if exists %I on public.%I', t || '_own_update', t);
-    execute format('drop policy if exists %I on public.%I', t || '_own_delete', t);
-    execute format('create policy %I on public.%I for select using (auth.uid() = user_id)', t || '_own_select', t);
-    execute format('create policy %I on public.%I for insert with check (auth.uid() = user_id)', t || '_own_insert', t);
-    execute format('create policy %I on public.%I for update using (auth.uid() = user_id) with check (auth.uid() = user_id)', t || '_own_update', t);
-    execute format('create policy %I on public.%I for delete using (auth.uid() = user_id)', t || '_own_delete', t);
-  end loop;
-end $$;
-
-drop policy if exists profiles_own_select on public.profiles;
-drop policy if exists profiles_own_insert on public.profiles;
-drop policy if exists profiles_own_update on public.profiles;
-create policy profiles_own_select on public.profiles for select using (auth.uid() = id);
-create policy profiles_own_insert on public.profiles for insert with check (auth.uid() = id);
-create policy profiles_own_update on public.profiles for update using (auth.uid() = id) with check (auth.uid() = id);
-
--- إنشاء ملف تلقائيًا عند تسجيل طالب جديد
-create or replace function public.handle_new_user()
-returns trigger
-language plpgsql
-security definer set search_path = public
-as $$
-begin
-  insert into public.profiles (id, email, display_name)
-  values (new.id, new.email, coalesce(new.raw_user_meta_data ->> 'full_name', new.raw_user_meta_data ->> 'name'))
-  on conflict (id) do nothing;
-  return new;
-end;
-$$;
-
-drop trigger if exists on_auth_user_created on auth.users;
-create trigger on_auth_user_created
-  after insert on auth.users
-  for each row execute function public.handle_new_user();
-
--- تخزين ملفات PDF: bucket خاص، كل طالب في مجلد باسمه (user_id/...)
-insert into storage.buckets (id, name, public)
-values ('pdfs', 'pdfs', false)
-on conflict (id) do nothing;
-
-drop policy if exists pdfs_own_select on storage.objects;
-drop policy if exists pdfs_own_insert on storage.objects;
-drop policy if exists pdfs_own_delete on storage.objects;
-create policy pdfs_own_select on storage.objects for select
-  using (bucket_id = 'pdfs' and (storage.foldername(name))[1] = auth.uid()::text);
-create policy pdfs_own_insert on storage.objects for insert
-  with check (bucket_id = 'pdfs' and (storage.foldername(name))[1] = auth.uid()::text);
-create policy pdfs_own_delete on storage.objects for delete
-  using (bucket_id = 'pdfs' and (storage.foldername(name))[1] = auth.uid()::text);
-
--- ============================================================
--- «مساحة» Sprechen — جداول اختيارية للتدقيق فقط (idempotent)
--- ============================================================
--- الميزة تعمل كاملة بـ Supabase Realtime فقط (broadcast + presence على قناة
--- مشتقة من رمز دعوة عشوائي من 80 بت) ولا تحتاج أي جدول: الإشارات والمزامنة
--- والمؤقّت والأدوار تمرّ عبر القناة، والصوت WebRTC مباشر بين الجهازين ولا
--- يُسجَّل. هذه الجداول اختيارية تمامًا:
---   * space_rooms: سجل تدقيق اختياري للمساحات المنشأة (التطبيق الحالي لا
---     يكتب فيه؛ إن فُعّل لاحقًا يُحفظ تجزئة الرمز فقط لا الرمز نفسه).
---   * space_reports: إبلاغات الطلاب عن شركائهم. التطبيق يحاول الكتابة هنا
---     best-effort؛ إن لم يوجد الجدول يبقى الإبلاغ محليًا على جهاز الطالب
---     ولا تنكسر الميزة.
--- ملاحظة أمان صادقة: قناة Realtime الحالية عامة (غير private) لأن تفعيل
--- القنوات الخاصة يتطلب سياسات على realtime.messages. الحماية العملية هي
--- سرّية الرمز الطويل + بوابة تسجيل الدخول في الواجهة؛ من يعرف الرمز يستطيع
--- نظريًا الاشتراك في القناة. لا تُحفظ أي بيانات مكالمة هنا.
-
+-- «مساحة» Sprechen: جداول تدقيق اختيارية (الميزة خدامة بـ Realtime فقط)
 create table if not exists public.space_rooms (
   id uuid primary key default gen_random_uuid(),
   code_hash text not null unique,
@@ -205,22 +157,251 @@ create table if not exists public.space_reports (
 create index if not exists space_reports_reporter_idx on public.space_reports (reporter_id, id desc);
 create index if not exists space_reports_reported_idx on public.space_reports (reported_user_id, id desc);
 
+-- حصة الذكاء الدائمة: عدّاد لكل مستخدم/نوع/ساعة، يُكتب عبر RPC ذري فقط
+create table if not exists public.ai_usage (
+  user_id uuid not null references auth.users (id) on delete cascade,
+  kind text not null check (kind in
+    ('correctWriting', 'evaluateSpeaking', 'askAtlas', 'partnerTurn', 'evaluateConversation')),
+  window_start timestamptz not null,
+  count int not null default 0 check (count >= 0),
+  primary key (user_id, kind, window_start)
+);
+
+-- قيود حدود CHECK (تُضاف إن لم توجد؛ حدود سخية حتى لا ترفض بيانات شرعية)
+do $$
+declare
+  c record;
+begin
+  for c in
+    select * from (values
+      ('profiles',     'profiles_email_len',      'email is null or char_length(email) <= 320'),
+      ('profiles',     'profiles_name_len',       'display_name is null or char_length(display_name) <= 80'),
+      ('attempts',     'attempts_section_len',    'char_length(section) between 1 and 40'),
+      ('attempts',     'attempts_exercise_len',   'char_length(exercise_id) between 1 and 120 and char_length(exercise_title) <= 300'),
+      ('attempts',     'attempts_counts',         'correct between 0 and 1000 and total between 0 and 1000 and correct <= greatest(total, 0)'),
+      ('attempts',     'attempts_points',         'points between -1000 and 10000 and max_points between 0 and 10000'),
+      ('progress',     'progress_section_len',    'char_length(section) between 1 and 40'),
+      ('progress',     'progress_points',         'last_points between -1000 and 10000 and last_max_points between 0 and 10000'),
+      ('mistakes',     'mistakes_lens',           'char_length(section) <= 40 and char_length(exercise_title) <= 300 and char_length(question) <= 4000 and char_length(your_answer) <= 4000 and char_length(correct_answer) <= 4000 and char_length(explain_ar) <= 4000'),
+      ('writings',     'writings_lens',           'char_length(task_id) <= 120 and char_length(task_title) <= 300 and char_length(text) <= 20000'),
+      ('writings',     'writings_numbers',        'word_count between 0 and 10000 and score between 0 and 100'),
+      ('review_items', 'review_item_len',         'char_length(item_id) between 1 and 160 and interval_days between 0 and 3650'),
+      ('pdf_files',    'pdf_files_lens',          'char_length(title) between 1 and 300 and char_length(section) <= 40 and char_length(storage_path) <= 400'),
+      ('pdf_files',    'pdf_files_size',          'size_bytes between 0 and 20971520'),
+      ('space_rooms',  'space_rooms_hash_fmt',    'code_hash ~ ''^[0-9a-f]{32,128}$'''),
+      ('space_reports','space_reports_lens',      'char_length(reason) <= 200 and char_length(details) <= 2000')
+    ) as v(tbl, con, expr)
+  loop
+    if not exists (
+      select 1 from pg_constraint
+      where conname = c.con and conrelid = ('public.' || c.tbl)::regclass
+    ) then
+      execute format('alter table public.%I add constraint %I check (%s)', c.tbl, c.con, c.expr);
+    end if;
+  end loop;
+end $$;
+
+-- تفعيل RLS على كل الجداول (ai_usage بلا سياسات: لا وصول مباشر إطلاقًا)
+alter table public.profiles enable row level security;
+alter table public.attempts enable row level security;
+alter table public.progress enable row level security;
+alter table public.mistakes enable row level security;
+alter table public.writings enable row level security;
+alter table public.review_items enable row level security;
+alter table public.pdf_files enable row level security;
 alter table public.space_rooms enable row level security;
 alter table public.space_reports enable row level security;
+alter table public.ai_usage enable row level security;
 
--- المضيف يدير سجلات مساحاته فقط
+-- سياسات: مسجلون غير مجهولين فقط، وكل طالب وبياناته فقط
+do $$
+declare t text;
+begin
+  foreach t in array array['attempts','progress','mistakes','writings','review_items','pdf_files']
+  loop
+    execute format('drop policy if exists %I on public.%I', t || '_own_select', t);
+    execute format('drop policy if exists %I on public.%I', t || '_own_insert', t);
+    execute format('drop policy if exists %I on public.%I', t || '_own_update', t);
+    execute format('drop policy if exists %I on public.%I', t || '_own_delete', t);
+    execute format('create policy %I on public.%I for select to authenticated using (public.is_registered_user() and auth.uid() = user_id)', t || '_own_select', t);
+    execute format('create policy %I on public.%I for insert to authenticated with check (public.is_registered_user() and auth.uid() = user_id)', t || '_own_insert', t);
+    execute format('create policy %I on public.%I for update to authenticated using (public.is_registered_user() and auth.uid() = user_id) with check (public.is_registered_user() and auth.uid() = user_id)', t || '_own_update', t);
+    execute format('create policy %I on public.%I for delete to authenticated using (public.is_registered_user() and auth.uid() = user_id)', t || '_own_delete', t);
+  end loop;
+end $$;
+
+drop policy if exists profiles_own_select on public.profiles;
+drop policy if exists profiles_own_insert on public.profiles;
+drop policy if exists profiles_own_update on public.profiles;
+create policy profiles_own_select on public.profiles for select to authenticated
+  using (public.is_registered_user() and auth.uid() = id);
+create policy profiles_own_insert on public.profiles for insert to authenticated
+  with check (public.is_registered_user() and auth.uid() = id);
+create policy profiles_own_update on public.profiles for update to authenticated
+  using (public.is_registered_user() and auth.uid() = id)
+  with check (public.is_registered_user() and auth.uid() = id);
+
 drop policy if exists space_rooms_own_select on public.space_rooms;
 drop policy if exists space_rooms_own_insert on public.space_rooms;
 drop policy if exists space_rooms_own_update on public.space_rooms;
 drop policy if exists space_rooms_own_delete on public.space_rooms;
-create policy space_rooms_own_select on public.space_rooms for select using (auth.uid() = host_id);
-create policy space_rooms_own_insert on public.space_rooms for insert with check (auth.uid() = host_id);
-create policy space_rooms_own_update on public.space_rooms for update using (auth.uid() = host_id) with check (auth.uid() = host_id);
-create policy space_rooms_own_delete on public.space_rooms for delete using (auth.uid() = host_id);
+create policy space_rooms_own_select on public.space_rooms for select to authenticated
+  using (public.is_registered_user() and auth.uid() = host_id);
+create policy space_rooms_own_insert on public.space_rooms for insert to authenticated
+  with check (public.is_registered_user() and auth.uid() = host_id);
+create policy space_rooms_own_update on public.space_rooms for update to authenticated
+  using (public.is_registered_user() and auth.uid() = host_id)
+  with check (public.is_registered_user() and auth.uid() = host_id);
+create policy space_rooms_own_delete on public.space_rooms for delete to authenticated
+  using (public.is_registered_user() and auth.uid() = host_id);
 
 -- الطالب يُبلغ باسمه ويرى إبلاغاته فقط؛ مراجعة الإدارة عبر service role.
 -- لا سياسات update/delete للطالب حتى لا يعبث بالإبلاغ بعد إرساله.
 drop policy if exists space_reports_own_select on public.space_reports;
 drop policy if exists space_reports_own_insert on public.space_reports;
-create policy space_reports_own_select on public.space_reports for select using (auth.uid() = reporter_id);
-create policy space_reports_own_insert on public.space_reports for insert with check (auth.uid() = reporter_id);
+create policy space_reports_own_select on public.space_reports for select to authenticated
+  using (public.is_registered_user() and auth.uid() = reporter_id);
+create policy space_reports_own_insert on public.space_reports for insert to authenticated
+  with check (public.is_registered_user() and auth.uid() = reporter_id);
+
+-- grants أقل قدر: نسحب كل شيء من anon/public، ونعطي authenticated فقط
+-- العمليات التي يستعملها التطبيق فعلًا (RLS يبقى فوقها دائمًا)
+revoke all on public.profiles, public.attempts, public.progress, public.mistakes,
+  public.writings, public.review_items, public.pdf_files,
+  public.space_rooms, public.space_reports, public.ai_usage
+  from public, anon, authenticated;
+grant select, insert, update on public.profiles to authenticated;
+grant select, insert on public.attempts to authenticated;
+grant select, insert, update on public.progress to authenticated;
+grant select, insert, update, delete on public.mistakes to authenticated;
+grant select, insert on public.writings to authenticated;
+grant select, insert, update on public.review_items to authenticated;
+grant select, insert, delete on public.pdf_files to authenticated;
+grant select, insert, update, delete on public.space_rooms to authenticated;
+grant select, insert on public.space_reports to authenticated;
+-- ai_usage: لا grants لأي دور عميل؛ الكتابة عبر consume_ai_quota فقط
+
+-- إنشاء ملف تلقائيًا عند تسجيل طالب جديد
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  insert into public.profiles (id, email, display_name)
+  values (new.id, new.email,
+          left(coalesce(new.raw_user_meta_data ->> 'full_name',
+                        new.raw_user_meta_data ->> 'name'), 80))
+  on conflict (id) do nothing;
+  return new;
+end;
+$$;
+revoke all on function public.handle_new_user() from public, anon, authenticated;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute function public.handle_new_user();
+
+-- RPC حصة الذكاء الذري: يزيد عدّاد الساعة الحالية إن لم يتجاوز الحد.
+-- الخادم (api/ai.ts) يستدعيه بتوكن الطالب؛ الاستدعاء المباشر من العميل
+-- لا يمنح أي وصول إضافي لأن العدّاد لا ينقص أبدًا والخادم هو البوابة.
+create or replace function public.consume_ai_quota(p_kind text, p_limit int)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_count int;
+begin
+  if v_uid is null
+     or coalesce((auth.jwt() ->> 'is_anonymous')::boolean, false) then
+    return false;
+  end if;
+  if p_kind not in ('correctWriting', 'evaluateSpeaking', 'askAtlas',
+                    'partnerTurn', 'evaluateConversation')
+     or p_limit is null or p_limit < 1 or p_limit > 200 then
+    return false;
+  end if;
+  delete from public.ai_usage
+   where user_id = v_uid and window_start < now() - interval '2 days';
+  insert into public.ai_usage (user_id, kind, window_start, count)
+  values (v_uid, p_kind, date_trunc('hour', now()), 1)
+  on conflict (user_id, kind, window_start)
+  do update set count = public.ai_usage.count + 1
+    where public.ai_usage.count < p_limit
+  returning count into v_count;
+  return v_count is not null;
+end;
+$$;
+revoke all on function public.consume_ai_quota(text, int) from public, anon;
+grant execute on function public.consume_ai_quota(text, int) to authenticated;
+
+-- تخزين ملفات PDF: bucket خاص، 20MiB كحد أقصى، PDF فقط،
+-- وكل طالب في مجلد باسمه (user_id/...)
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('pdfs', 'pdfs', false, 20971520, array['application/pdf'])
+on conflict (id) do update
+  set public = false,
+      file_size_limit = 20971520,
+      allowed_mime_types = array['application/pdf'];
+
+drop policy if exists pdfs_own_select on storage.objects;
+drop policy if exists pdfs_own_insert on storage.objects;
+drop policy if exists pdfs_own_delete on storage.objects;
+create policy pdfs_own_select on storage.objects for select to authenticated
+  using (bucket_id = 'pdfs' and public.is_registered_user()
+         and (storage.foldername(name))[1] = auth.uid()::text);
+create policy pdfs_own_insert on storage.objects for insert to authenticated
+  with check (bucket_id = 'pdfs' and public.is_registered_user()
+              and (storage.foldername(name))[1] = auth.uid()::text);
+create policy pdfs_own_delete on storage.objects for delete to authenticated
+  using (bucket_id = 'pdfs' and public.is_registered_user()
+         and (storage.foldername(name))[1] = auth.uid()::text);
+
+-- قنوات Realtime الخاصة لمساحة Sprechen: مسجلون غير مجهولين فقط،
+-- ومواضيع atlas-space:* فقط، broadcast + presence فقط.
+-- (سرّية رمز الدعوة تبقى خط الدفاع الثاني: من يعرف الرمز يدخل.)
+do $$
+begin
+  if to_regclass('realtime.messages') is not null then
+    execute 'drop policy if exists atlas_space_realtime_select on realtime.messages';
+    execute 'drop policy if exists atlas_space_realtime_insert on realtime.messages';
+    execute $pol$
+      create policy atlas_space_realtime_select on realtime.messages
+      for select to authenticated
+      using (public.is_registered_user()
+             and realtime.topic() like 'atlas-space:%'
+             and extension in ('broadcast', 'presence'))
+    $pol$;
+    execute $pol$
+      create policy atlas_space_realtime_insert on realtime.messages
+      for insert to authenticated
+      with check (public.is_registered_user()
+                  and realtime.topic() like 'atlas-space:%'
+                  and extension in ('broadcast', 'presence'))
+    $pol$;
+  else
+    raise notice 'realtime.messages غير موجود: تخطّينا سياسات القناة الخاصة';
+  end if;
+end $$;
+
+-- إخراج جداولنا من publication الـ Realtime إن وُجدت فيه (لا نحتاج
+-- postgres_changes؛ المساحة تستعمل broadcast/presence فقط)
+do $$
+declare t text;
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+    foreach t in array array['profiles','attempts','progress','mistakes','writings',
+                             'review_items','pdf_files','space_rooms','space_reports','ai_usage']
+    loop
+      if exists (select 1 from pg_publication_tables
+                 where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t) then
+        execute format('alter publication supabase_realtime drop table public.%I', t);
+      end if;
+    end loop;
+  end if;
+end $$;
