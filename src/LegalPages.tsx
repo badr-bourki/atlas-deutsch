@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { FileText, Info, Mail, MessageCircle, Scale, ShieldCheck } from "lucide-react";
 import { supabaseConfigured } from "./supabase";
+import { WHATSAPP_GROUP_URL } from "./Showcase";
 
 export type InfoPage = "privacy" | "terms" | "about" | "contact";
 
@@ -116,12 +117,11 @@ export function InfoPageView({ page, onCommunity, onTrain }: {
     <Shell icon={Mail} title="اتصل بنا"
       intro="سؤال على تمرين، مشكل في حسابك، أو اقتراح لتطوير Atlas Deutsch؟">
       <Section title="مجموعة المجتمع">
-        <p>أسرع طريق للتعاون والاستفسارات وشركاء Sprechen هي مجموعة واتساب. المجموعة قيد الإنشاء، والرابط غادي يظهر هنا وفي صفحة المجتمع فور جاهزيته.</p>
-        <button onClick={onCommunity}
-          className="mt-2 flex items-center gap-2 rounded-full bg-[#147a3f] px-6 py-3 font-black text-white shadow">
-          <MessageCircle size={19} /> صفحة المجتمع وواتساب
-          <span className="rounded-full bg-white/25 px-2 text-xs">قريبًا</span>
-        </button>
+        <p>أسرع طريق للتعاون والاستفسارات وشركاء Sprechen هي مجموعة واتساب. اضغط الزر وانضم للمجموعة مباشرة.</p>
+        <a href={WHATSAPP_GROUP_URL} target="_blank" rel="noopener noreferrer"
+          className="mt-2 inline-flex items-center gap-2 rounded-full bg-[#147a3f] px-6 py-3 font-black text-white shadow">
+          <MessageCircle size={19} /> انضم لمجموعة واتساب
+        </a>
       </Section>
       <Section title="رسالة مكتوبة">
         {CONTACT_EMAIL ? (

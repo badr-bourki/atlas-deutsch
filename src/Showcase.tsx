@@ -16,51 +16,28 @@ import { EXERCISES, type Level } from "./content";
 const bankCount = (level: Level) => EXERCISES.filter((e) => e.level === level).length;
 const bankQuestions = (level: Level) => EXERCISES.filter((e) => e.level === level).reduce((s, e) => s + e.questions.length, 0);
 
-// رابط مجموعة واتساب: يُلصق هنا فقط عندما ينشئها بدر، وكل الأزرار في الموقع تتحدّث معًا.
-export const WHATSAPP_GROUP_URL = "";
+// رابط مجموعة واتساب الرسمي للموقع؛ كل الأزرار في الموقع تستعمله من هنا.
+export const WHATSAPP_GROUP_URL = "https://chat.whatsapp.com/EWQ4T23c4txGeXQvBXPJSn";
 
-export function WhatsAppButton({ onOpenCommunity, dark = false, label }: {
+export function WhatsAppButton({ dark = false, label }: {
   onOpenCommunity?: () => void; dark?: boolean; label?: string;
 }) {
   const text = label ?? "مجموعة Atlas Deutsch على واتساب — تعاون واستفسارات";
-  if (WHATSAPP_GROUP_URL) {
-    return (
-      <a href={WHATSAPP_GROUP_URL} target="_blank" rel="noreferrer"
-        className="inline-flex items-center gap-2 rounded-full bg-[#147a3f] px-5 py-3 font-black text-white shadow-lg transition hover:bg-[#0f6534]">
-        <MessageCircle size={20} /> {text}
-      </a>
-    );
-  }
   return (
-    <button type="button" onClick={onOpenCommunity}
-      aria-label={`${text} — قريبًا، اضغط لمعرفة التفاصيل`}
-      className={`inline-flex items-center gap-2 rounded-full px-5 py-3 font-black shadow-lg transition ${
-        dark ? "bg-[#147a3f] text-white hover:bg-[#0f6534]" : "bg-[#147a3f] text-white hover:bg-[#0f6534]"}`}>
-      <MessageCircle size={20} />
-      <span>{text}</span>
-      <span className="rounded-full bg-white/25 px-2 py-0.5 text-xs font-black">قريبًا</span>
-    </button>
+    <a href={WHATSAPP_GROUP_URL} target="_blank" rel="noopener noreferrer"
+      className="inline-flex items-center gap-2 rounded-full bg-[#147a3f] px-5 py-3 font-black text-white shadow-lg transition hover:bg-[#0f6534]">
+      <MessageCircle size={20} /> {text}
+    </a>
   );
 }
 
-export function FloatingWhatsApp({ onOpenCommunity }: { onOpenCommunity: () => void }) {
-  if (WHATSAPP_GROUP_URL) {
-    return (
-      <a href={WHATSAPP_GROUP_URL} target="_blank" rel="noreferrer"
-        aria-label="مجموعة Atlas Deutsch على واتساب — تعاون واستفسارات"
-        className="fixed bottom-24 start-3 z-30 flex items-center gap-2 rounded-full bg-[#147a3f] py-2.5 pe-4 ps-3 font-black text-white shadow-2xl ring-2 ring-white/60 md:bottom-6 md:start-6">
-        <MessageCircle size={22} /> <span className="hidden sm:inline">مجموعة واتساب</span>
-      </a>
-    );
-  }
+export function FloatingWhatsApp({}: { onOpenCommunity?: () => void }) {
   return (
-    <button type="button" onClick={onOpenCommunity}
-      aria-label="مجموعة Atlas Deutsch على واتساب — تعاون واستفسارات، قريبًا"
+    <a href={WHATSAPP_GROUP_URL} target="_blank" rel="noopener noreferrer"
+      aria-label="مجموعة Atlas Deutsch على واتساب — تعاون واستفسارات"
       className="fixed bottom-24 start-3 z-30 flex items-center gap-2 rounded-full bg-[#147a3f] py-2.5 pe-4 ps-3 font-black text-white shadow-2xl ring-2 ring-white/60 md:bottom-6 md:start-6">
-      <MessageCircle size={22} />
-      <span className="hidden sm:inline">مجموعة واتساب</span>
-      <span className="rounded-full bg-white/25 px-2 py-0.5 text-[11px] font-black">قريبًا</span>
-    </button>
+      <MessageCircle size={22} /> <span className="hidden sm:inline">مجموعة واتساب</span>
+    </a>
   );
 }
 
@@ -224,7 +201,7 @@ const FILM_SCENES: FilmScene[] = [
   { seconds: 8.6, caption: "تدرّب على أقسام الامتحان كلها: القراءة، القواعد، الاستماع، الكتابة، والمحادثة." },
   { seconds: 7.5, caption: "تدرّب بحال الامتحان الحقيقي: أربعين سؤالًا، خمسة أجزاء، في تسعين دقيقة." },
   { seconds: 7.3, caption: "وجد الفكرة والرأي والتجربة ديالك، وياسمين تتكلم معاك حتى تثق بنفسك." },
-  { seconds: 6.5, caption: "ونتدرّبو معاك في مجموعة واتساب للتعاون والاستفسارات، قريبًا." },
+  { seconds: 6.5, caption: "ونتدرّبو معاك في مجموعة واتساب للتعاون والاستفسارات، انضم لينا." },
   { seconds: 9.8, caption: "بنك أصلي بشرح الدارجة: مئة واثنان وثلاثون تمرينًا في المستوى الأول، وثمانية وستون في المستوى الثاني." },
   { seconds: 5.1, caption: "بدا التدريب دابا، وخلّي أطلس يرافقك حتى النجاح." },
 ];
@@ -438,7 +415,7 @@ export function PromoFilm({ onStart, onOpenCommunity, autoStart = false, hideWha
                 </p>
                 <p className="mt-2 text-sm font-bold text-[#6b7a6e]">تعاون، استفسارات وشركاء محادثة</p>
               </div>
-              <span className="mt-4 rounded-full bg-[var(--gold)] px-4 py-1.5 font-black text-[#1e2a22]">قريبًا</span>
+              <span className="mt-4 rounded-full bg-[var(--gold)] px-4 py-1.5 font-black text-[#1e2a22]">انضم للمجموعة</span>
             </>
           )}
           {index === 6 && (
@@ -581,12 +558,6 @@ export function CommunityView({ onStart, onPartner }: {
         </p>
         <div className="mt-6 flex flex-col items-center gap-3">
           <WhatsAppButton dark />
-          {!WHATSAPP_GROUP_URL && (
-            <p className="max-w-md text-sm font-bold opacity-90">
-              المجموعة قيد الإنشاء وستُفتح قريبًا — الرابط سيظهر هنا وفي كل أزرار واتساب في الموقع فور جاهزيته.
-              في انتظارها، كمّل تدريبك هنا ووجّد أسئلتك.
-            </p>
-          )}
         </div>
       </section>
 

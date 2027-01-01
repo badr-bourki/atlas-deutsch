@@ -20,7 +20,7 @@ import { Lion, LION_LINES, type LionMood } from "./Lion";
 import { BrandLockup } from "./Brand";
 import { PartnerView } from "./Partner";
 import { ExerciseAssistant, WritingAssistant, SpeakingAssistant } from "./Assistant";
-import { PanoramicHero, PromoFilmModal, CommunityView, WhatsAppButton, FloatingWhatsApp } from "./Showcase";
+import { PanoramicHero, PromoFilmModal, CommunityView, WhatsAppButton, FloatingWhatsApp, WHATSAPP_GROUP_URL } from "./Showcase";
 import { DashboardView } from "./Dashboard";
 import { SpaceView } from "./Space";
 import { useLang } from "./i18n";
@@ -234,11 +234,10 @@ export function App() {
                     </button>
                   ))}
                 </div>
-                <button onClick={() => go("community")} aria-label="مجموعة Atlas Deutsch على واتساب — تعاون واستفسارات، قريبًا"
+                <a href={WHATSAPP_GROUP_URL} target="_blank" rel="noopener noreferrer" aria-label="مجموعة Atlas Deutsch على واتساب — تعاون واستفسارات"
                   className="hidden items-center gap-1.5 rounded-full bg-[#147a3f] px-3.5 py-2 text-sm font-black text-white shadow transition hover:bg-[#0f6534] xl:flex">
                   <MessageCircle size={17} strokeWidth={2.2} /> واتساب
-                  <span className="rounded-full bg-white/25 px-1.5 text-[10px] font-black">قريبًا</span>
-                </button>
+                </a>
                 <button onClick={() => startLevel(level)}
                   className="hidden items-center gap-1 rounded-full bg-[var(--terra-btn)] px-4 py-2 text-sm font-black text-white shadow transition hover:brightness-110 2xl:flex">
                   ابدأ {level} <ChevronLeft size={16} strokeWidth={2.4} />
@@ -313,11 +312,10 @@ export function App() {
                     className="flex items-center gap-1 rounded-full bg-[var(--terra-btn)] px-5 py-2.5 font-black text-white shadow">
                     ابدأ تدريب {level} <ChevronLeft size={17} />
                   </button>
-                  <button onClick={() => go("community")} aria-label="مجموعة Atlas Deutsch على واتساب — قريبًا"
+                  <a href={WHATSAPP_GROUP_URL} target="_blank" rel="noopener noreferrer" aria-label="مجموعة Atlas Deutsch على واتساب"
                     className="flex items-center gap-1.5 rounded-full bg-[#147a3f] px-5 py-2.5 font-black text-white shadow">
                     <MessageCircle size={18} /> مجموعة واتساب
-                    <span className="rounded-full bg-white/25 px-1.5 text-[10px] font-black">قريبًا</span>
-                  </button>
+                  </a>
                 </div>
               </nav>
             )}
@@ -407,7 +405,7 @@ export function App() {
               <div className="mt-3">
                 <WhatsAppButton onOpenCommunity={() => go("community")} />
               </div>
-              <p className="mt-3 text-sm font-bold opacity-85">مجموعة واتساب للتعاون والاستفسارات — قريبًا.</p>
+              <p className="mt-3 text-sm font-bold opacity-85">مجموعة واتساب للتعاون والاستفسارات — انضم لينا.</p>
             </div>
           </div>
           <nav aria-label="روابط الموقع" className="flex flex-wrap justify-center gap-x-5 gap-y-2 border-t border-white/10 px-6 py-4 text-sm font-black">
@@ -807,8 +805,7 @@ function HomeView({ level, data, go, startLevel, goSection }: {
         </span>
         <h2 className="font-display mt-4 text-3xl font-black">ونتدرّبو معاك في مجموعة واتساب</h2>
         <p className="mx-auto mt-2 max-w-xl font-bold leading-relaxed opacity-95">
-          تعاون واستفسارات وشركاء Sprechen في مستواك. المجموعة قيد الإنشاء وستُفتح قريبًا —
-          الرابط سيظهر في هذا الزر فور جاهزيته.
+          تعاون واستفسارات وشركاء Sprechen في مستواك. اضغط الزر وانضم للمجموعة مباشرة.
         </p>
         <div className="mt-5 flex justify-center">
           <WhatsAppButton onOpenCommunity={() => go("community")} />
@@ -3643,7 +3640,7 @@ function SprechenView({ level, data, setMood, onSaved, goPartner, goCommunity, i
         </span>
         <div className="min-w-0 flex-1">
           <h2 className="font-black">وجد شريك Sprechen حقيقي في مجموعة واتساب</h2>
-          <p className="font-bold text-[var(--dim)]">تعاون واستفسارات وشركاء محادثة في مستواك {level} — المجموعة قيد الإنشاء وستُفتح قريبًا.</p>
+          <p className="font-bold text-[var(--dim)]">تعاون واستفسارات وشركاء محادثة في مستواك {level} — انضم للمجموعة ووجد شريكك.</p>
         </div>
         <WhatsAppButton onOpenCommunity={goCommunity} label="مجموعة Atlas Deutsch على واتساب" />
       </section>
