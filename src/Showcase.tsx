@@ -11,7 +11,10 @@ import {
 } from "lucide-react";
 import { Lion } from "./Lion";
 import { AtlasPeakMark, BrandLockup } from "./Brand";
-import type { Level } from "./content";
+import { EXERCISES, type Level } from "./content";
+
+const bankCount = (level: Level) => EXERCISES.filter((e) => e.level === level).length;
+const bankQuestions = (level: Level) => EXERCISES.filter((e) => e.level === level).reduce((s, e) => s + e.questions.length, 0);
 
 // رابط مجموعة واتساب: يُلصق هنا فقط عندما ينشئها بدر، وكل الأزرار في الموقع تتحدّث معًا.
 export const WHATSAPP_GROUP_URL = "";
@@ -121,8 +124,8 @@ function Camel() {
 }
 
 const HERO_STATS = [
-  { value: "132", label: "تمرينًا تفاعليًا B1 · 966 سؤالًا" },
-  { value: "68", label: "تمرينًا تفاعليًا B2 · 516 سؤالًا" },
+  { value: String(bankCount("B1")), label: `تمرينًا تفاعليًا B1 · ${bankQuestions("B1")} سؤالًا` },
+  { value: String(bankCount("B2")), label: `تمرينًا تفاعليًا B2 · ${bankQuestions("B2")} سؤالًا` },
   { value: "300", label: "نقطة في الامتحان الكامل" },
   { value: "60٪ + 60٪", label: "كتابي وشفهي، كلٌّ على حدة" },
 ];
@@ -444,14 +447,14 @@ export function PromoFilm({ onStart, onOpenCommunity, autoStart = false, hideWha
               <h3 className="font-display mt-3 text-3xl font-black leading-snug">بنك أصلي بشرح الدارجة</h3>
               <div className="mt-6 grid w-full grid-cols-2 gap-3">
                 <div className="rounded-3xl bg-white/95 p-4 text-[#1e2a22] shadow">
-                  <p className="font-display text-4xl font-black text-[#14532d]" dir="ltr">132</p>
+                  <p className="font-display text-4xl font-black text-[#14532d]" dir="ltr">{bankCount("B1")}</p>
                   <p className="mt-1 font-black">تمرينًا تفاعليًا B1</p>
-                  <p className="text-sm font-bold text-[#6b7a6e]">966 سؤالًا</p>
+                  <p className="text-sm font-bold text-[#6b7a6e]">{bankQuestions("B1")} سؤالًا</p>
                 </div>
                 <div className="rounded-3xl bg-white/95 p-4 text-[#1e2a22] shadow">
-                  <p className="font-display text-4xl font-black text-[#c0562f]" dir="ltr">68</p>
+                  <p className="font-display text-4xl font-black text-[#c0562f]" dir="ltr">{bankCount("B2")}</p>
                   <p className="mt-1 font-black">تمرينًا تفاعليًا B2</p>
-                  <p className="text-sm font-bold text-[#6b7a6e]">516 سؤالًا</p>
+                  <p className="text-sm font-bold text-[#6b7a6e]">{bankQuestions("B2")} سؤالًا</p>
                 </div>
               </div>
               <p className="mt-4 font-bold text-white/85">قراءة وقواعد واستماع، وتضاف مهام كتابة وبطاقات محادثة ونماذج للحفظ</p>

@@ -450,7 +450,7 @@ function HomeView({ level, data, go, startLevel, goSection }: {
       <h2 className="font-display mt-12 text-3xl font-black">مواد الامتحان، مرتبة قسمًا قسمًا</h2>
       <p className="mt-1 text-[var(--dim)]">
         كل مادة بصفحة خاصة: أجزاؤها ونقاطها وعدد تمارينها في {level} وعدّاد إنجازك. اضغط أي قسم لتدخل صفحته.
-        العدّ واضح: {level === "B1" ? "132" : "68"} تمرينًا تفاعليًا = Lesen ‏{sectionItemCount(level, "Lesen")} + Sprachbausteine ‏{sectionItemCount(level, "Sprachbausteine")} + Hören ‏{sectionItemCount(level, "Hören")}،
+        العدّ واضح: {EXERCISES.filter((e) => e.level === level).length} تمرينًا تفاعليًا = Lesen ‏{sectionItemCount(level, "Lesen")} + Sprachbausteine ‏{sectionItemCount(level, "Sprachbausteine")} + Hören ‏{sectionItemCount(level, "Hören")}،
         وتضاف {sectionItemCount(level, "Schreiben")} مهمة Schreiben و{sectionItemCount(level, "Sprechen")} بطاقة Sprechen.
       </p>
       <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -699,8 +699,8 @@ function LevelView({ level, data, go, startLevel, goSection }: {
   startLevel: (l: Level) => void; goSection: (s: Section) => void;
 }) {
   const bank = {
-    B1: { exercises: 132, questions: 966 },
-    B2: { exercises: 68, questions: 516 },
+    B1: { exercises: EXERCISES.filter((e) => e.level === "B1").length, questions: EXERCISES.filter((e) => e.level === "B1").reduce((s, e) => s + e.questions.length, 0) },
+    B2: { exercises: EXERCISES.filter((e) => e.level === "B2").length, questions: EXERCISES.filter((e) => e.level === "B2").reduce((s, e) => s + e.questions.length, 0) },
   } as const;
   return (
     <div className="pop-in pt-4">

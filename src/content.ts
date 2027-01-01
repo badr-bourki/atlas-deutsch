@@ -12,6 +12,10 @@ import { BATCH5_B1 } from "./batch-b1-5";
 import { EXTRA_SPEAKING_B1, EXTRA_SPEAKING_B2 } from "./sprechen-extra";
 import { EXTRA_WRITING_B1 } from "./schreiben-extra";
 import { EXTRA_SPEAKING_B1_2, EXTRA_SPEAKING_B2_2, EXTRA_WRITING_B1_2, EXTRA_WRITING_B2 } from "./schreiben-sprechen-extra-2";
+import { EXTRA_LESEN_B2_A } from "./extra-lesen-b2-a";
+import { EXTRA_LESEN_SPRACH_B2_B } from "./extra-lesen-sprach-b2-b";
+import { EXTRA_B1_C } from "./extra-b1-c";
+import { EXTRA_HOEREN_D } from "./extra-hoeren-d";
 export { MEMO_PACKS_B1, type MemoPack } from "./batch-b1-4";
 export type Level = "B1" | "B2";
 export type Section = "Lesen" | "Sprachbausteine" | "Hören" | "Schreiben" | "Sprechen";
@@ -473,6 +477,11 @@ EXERCISES.push(...BATCH4_B1);
 
 // الدفعة الأخيرة B1: Hören إضافي — 8 مجموعات كاملة جديدة (9–16)، المجموع 16 مجموعة
 EXERCISES.push(...BATCH5_B1);
+
+// دفعة تغطية مواضيع إضافية — تمارين أصلية كاملة بصيغة telc وشرح دارجة:
+// B2 Lesen Teil 1/2/3 وSprachbausteine Teil 2، وB1 Lesen Teil 3 جغرافيا وSprachbausteine Teil 2،
+// وHören ‏3 مجموعات كاملة B2 + 3 مجموعات كاملة B1 بصوت مولّد ونص بعد التصحيح.
+EXERCISES.push(...EXTRA_LESEN_B2_A, ...EXTRA_LESEN_SPRACH_B2_B, ...EXTRA_B1_C, ...EXTRA_HOEREN_D);
 
 export const WRITING_TASKS: WritingTask[] = [
   {
