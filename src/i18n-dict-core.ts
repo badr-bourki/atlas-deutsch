@@ -7,8 +7,8 @@
  */
 export const AR_DE_DICT: Readonly<Record<string, string>> = {
   "مساحة Sprechen مع صديق": "Sprechen-Space mit einem Partner",
-  "رمال الأطلس": "Atlas-Sand",
-  "رمل وعنبر وطين، بطاقات غير متماثلة": "Sand, Bernstein und Ton, asymmetrische Karten",
+  "عنابي الأطلس": "Atlas-Bordeaux",
+  "عاجي وأحمر عنابي فاخر، بطاقات غير متماثلة": "Elfenbein und edles Bordeauxrot, asymmetrische Karten",
   "القراءة": "Lesen",
   "القواعد والمفردات": "Sprachbausteine",
   "الاستماع": "Hören",

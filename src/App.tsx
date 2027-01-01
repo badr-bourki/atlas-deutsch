@@ -141,7 +141,7 @@ export function App() {
   useEffect(() => {
     document.documentElement.dataset.design = design;
     document.documentElement.style.background = design === "peak"
-      ? (theme === "dark" ? "#1b120c" : "#f6e7c8")
+      ? (theme === "dark" ? "#160409" : "#fbf6ee")
       : (theme === "dark" ? "#071c30" : "#ffffff");
     try { localStorage.setItem("atlas-design", design); } catch { /* التفضيل يبقى لهذه الجلسة */ }
   }, [design, theme]);
@@ -263,14 +263,14 @@ export function App() {
                       className="pop-in absolute end-0 top-[calc(100%+0.6rem)] z-50 w-64 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-2 text-[var(--text)] shadow-2xl">
                       {([
                         { value: "classic", label: "التصميم الحالي", desc: "الهوية والمظهر المعتادان" },
-                        { value: "peak", label: "رمال الأطلس", desc: "رمل وعنبر وطين، بطاقات غير متماثلة" },
+                        { value: "peak", label: "عنابي الأطلس", desc: "عاجي وأحمر عنابي فاخر، بطاقات غير متماثلة" },
                       ] as const).map((option) => (
                         <button key={option.value} role="menuitemradio" aria-checked={design === option.value}
                           onClick={() => { setDesign(option.value); setDesignMenuOpen(false); }}
                           className={`flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-start transition ${design === option.value ? "bg-[var(--surface2)] ring-1 ring-[var(--gold)]" : "hover:bg-[var(--surface2)]"}`}>
                           <span className="flex shrink-0 -space-x-1" dir="ltr" aria-hidden="true">
-                            <span className={`h-5 w-5 rounded-full ring-2 ring-[var(--surface)] ${option.value === "peak" ? "bg-[#9A3F16]" : "bg-[#0B2D4E]"}`} />
-                            <span className={`h-5 w-5 rounded-full ring-2 ring-[var(--surface)] ${option.value === "peak" ? "bg-[#E39A22]" : "bg-[#C85A3C]"}`} />
+                            <span className={`h-5 w-5 rounded-full ring-2 ring-[var(--surface)] ${option.value === "peak" ? "bg-[#8E1224]" : "bg-[#0B2D4E]"}`} />
+                            <span className={`h-5 w-5 rounded-full ring-2 ring-[var(--surface)] ${option.value === "peak" ? "bg-[#FBF6EE]" : "bg-[#C85A3C]"}`} />
                           </span>
                           <span className="min-w-0 flex-1">
                             <b className="block">{option.label}</b>
