@@ -2986,7 +2986,10 @@ function SchreibenView({ level, data, setMood, onSaved, mock = false, onScored, 
     : WRITING_TASKS.filter((t) => t.level === level))
     .sort((a, b) => (Number(b.id.startsWith("b1-batch4")) * 4 + Number(b.id.startsWith("b1-batch2")) * 3 + Number(b.id.includes("batch5")) * 2 + Number(b.id.includes("batch3"))) - (Number(a.id.startsWith("b1-batch4")) * 4 + Number(a.id.startsWith("b1-batch2")) * 3 + Number(a.id.includes("batch5")) * 2 + Number(a.id.includes("batch3"))));
   const [taskId, setTaskId] = useState(tasks[0]?.id ?? "");
-  const task = tasks.find((t) => t.id === taskId) ?? tasks[0];
+  const [kindFilter, setKindFilter] = useState<string>("all");
+  const visibleTasks = kindFilter === "all" ? tasks : tasks.filter((t) =>
+    level === "B2" ? t.kind === kindFilter : t.register === kindFilter);
+  const task = visibleTasks.find((t) => t.id === taskId) ?? visibleTasks[0] ?? tasks[0];
   const [text, setText] = useState("");
   const [started, setStarted] = useState(false);
   const [error, setError] = useState("");
@@ -3062,8 +3065,22 @@ function SchreibenView({ level, data, setMood, onSaved, mock = false, onScored, 
         </p>
       )}
       {!mock && tasks.length > 1 && (
+        <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="تصفية مهام الكتابة حسب النوع">
+          {(level === "B2"
+            ? [{ v: "all", label: "كل الأنواع" }, { v: "Anfrage", label: "Anfrage · طلب معلومات" }, { v: "Beschwerde", label: "Beschwerde · شكوى" }]
+            : [{ v: "all", label: "كل الأنواع" }, { v: "freundlich", label: "A · ودي" }, { v: "halbformell", label: "B · شبه رسمي" }])
+            .map((f) => (
+              <button key={f.v} onClick={() => { setKindFilter(f.v); correct.reset(); setChecks(new Set()); }}
+                aria-pressed={kindFilter === f.v}
+                className={`rounded-full px-4 py-2 font-black ${kindFilter === f.v ? "bg-[var(--terra)] text-white shadow" : "border border-[var(--border)] bg-[var(--surface)]"}`}>
+                {f.label} ({f.v === "all" ? tasks.length : tasks.filter((t) => level === "B2" ? t.kind === f.v : t.register === f.v).length})
+              </button>
+            ))}
+        </div>
+      )}
+      {!mock && visibleTasks.length > 1 && (
         <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="اختيار مهمة الكتابة">
-          {tasks.map((t) => (
+          {visibleTasks.map((t) => (
             <button key={t.id} onClick={() => { setTaskId(t.id); correct.reset(); setChecks(new Set()); }}
               className={`rounded-2xl px-4 py-2 text-start font-bold ${t.id === task.id ? "bg-[var(--accent)] text-[var(--on-accent)]" : "border border-[var(--border)] bg-[var(--surface)]"}`}>
               {t.pair && <span className="block text-xs opacity-80">{t.pair}{t.kind ? <> · <span dir="ltr">{t.kind}</span></> : null}</span>}
