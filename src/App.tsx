@@ -213,7 +213,7 @@ export function App() {
               <nav className="mx-auto hidden min-w-0 items-center gap-0.5 overflow-x-auto [scrollbar-width:none] lg:flex" aria-label="التنقل الرئيسي">
                 {desktopNav.map((n) => (
                   <button key={n.view} onClick={() => go(n.view)} aria-current={view === n.view ? "page" : undefined}
-                    className={`${n.cls} relative flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-2 text-sm font-black transition xl:px-3.5 ${
+                    className={`${n.cls} relative flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-2 text-sm font-black transition xl:px-3.5 ${
                       view === n.view ? "bg-[var(--gold)] text-[#1e2a22] shadow" : "opacity-90 hover:bg-[var(--nav-chip-hover)] hover:opacity-100"}`}>
                     <n.icon size={17} strokeWidth={2.2} /> {n.label}
                   </button>
@@ -2126,6 +2126,7 @@ function ExerciseRunner({ exercise, mode, setMood, onSaved, onBack, onFinish, sh
   const [highlight, setHighlight] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
   const [playLine, setPlayLine] = useState<{ current: number; total: number } | null>(null);
+  const [speechFailed, setSpeechFailed] = useState(false);
   const [plays, setPlays] = useState(0);
   const [showTranscript, setShowTranscript] = useState(false);
   const isBatchHoren = exercise.id.startsWith("b2-batch4-") || exercise.id.startsWith("b1-batch3-") || exercise.id.startsWith("b1-batch5-");
@@ -2192,10 +2193,21 @@ function ExerciseRunner({ exercise, mode, setMood, onSaved, onBack, onFinish, sh
   const play = () => {
     if (!exercise.audio) return;
     setPlaying(true);
+    setSpeechFailed(false);
     setPlayLine({ current: 1, total: exercise.audio.length });
     setPlays((p) => p + 1);
+    const startedAt = Date.now();
+    const totalChars = exercise.audio.join(" ").length;
     speakGerman(exercise.audio,
-      () => { setPlaying(false); setPlayLine(null); },
+      () => {
+        setPlaying(false); setPlayLine(null);
+        // إلا سالى الصوت في أقل من ثانية ونص طويل، المتصفح ما عندوش صوت ألماني:
+        // ما نحسبوش هاد الاستماع على الطالب ونعلموه بالمشكل بدل الصمت.
+        if (Date.now() - startedAt < 1500 && totalChars > 100) {
+          setSpeechFailed(true);
+          setPlays((p) => Math.max(0, p - 1));
+        }
+      },
       (current, total) => setPlayLine({ current, total }));
   };
 
@@ -2300,6 +2312,12 @@ function ExerciseRunner({ exercise, mode, setMood, onSaved, onBack, onFinish, sh
             )}
             <span className="font-bold opacity-90">{exercise.audioNoteAr}{!examHoren && ` (سمعتي ${plays} مرات)`}</span>
           </div>
+          )}
+          {speechFailed && !playing && (
+            <p role="alert" className="mt-3 rounded-2xl bg-[var(--terra-btn)] p-3 font-black leading-relaxed text-white">
+              الصوت ما اشتغلش في هاد المتصفح — غالبًا ما فيهش صوت ألماني مثبّت. ما حسبناش هاد المحاولة من استماعاتك.
+              جرّب Chrome على الهاتف أو الحاسوب، أو فعّل صوتًا ألمانيًا في إعدادات الجهاز، وعاود الاستماع.
+            </p>
           )}
           {examPlayUsed && !playing && (
             <p className="mt-2 font-bold text-[var(--gold)]">
