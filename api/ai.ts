@@ -42,64 +42,75 @@ async function geminiJson(prompt: string): Promise<Record<string, unknown>> {
     );
   }
   // إلا كان النموذج غير متاح لهاد المفتاح/المشروع (404 أو 400 خاص بالنموذج)
-  // نجربو البدائل بالترتيب، وكنوقفو عند أول نجاح أو خطأ مفتاح/حصة واضح.
+  // أو كان مضغوطًا مؤقتًا (503/500) نجربو البدائل بالترتيب، وكنوقفو عند أول
+  // نجاح أو خطأ مفتاح/حصة واضح. gemini-2.5-flash ما بقاش متاحًا للمستخدمين
+  // الجدد (404 في اللوغات) فبقى آخر بديل فقط.
   const models = [...new Set([
     process.env.GEMINI_MODEL,
-    "gemini-2.5-flash",
+    "gemini-3.5-flash-lite",
     "gemini-flash-latest",
     "gemini-2.0-flash",
+    "gemini-2.5-flash",
   ].filter((m): m is string => Boolean(m)))];
   type GeminiData = { candidates?: { content?: { parts?: { text?: string }[] } }[] };
   let data: GeminiData | null = null;
   for (const model of models) {
-    let res: Response;
-    try {
-      res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: { responseMimeType: "application/json", temperature: 0.4 },
-          }),
-        },
-      );
-    } catch {
-      console.error(`[gemini] model=${model} network-error`);
-      throw Object.assign(new Error("خادم الذكاء ما جاوبش دابا. عاود المحاولة بعد شوية."), { status: 502 });
+    // عند 503 (ضغط مؤقت) نعاودو مرة واحدة بعد تأخير قصير قبل الانتقال للبديل
+    for (let attempt = 0; attempt < 2 && !data; attempt++) {
+      if (attempt > 0) await new Promise((r) => setTimeout(r, 800));
+      let res: Response;
+      try {
+        res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: prompt }] }],
+              generationConfig: { responseMimeType: "application/json", temperature: 0.4 },
+            }),
+          },
+        );
+      } catch {
+        console.error(`[gemini] model=${model} network-error`);
+        break; // خطأ شبكة عابر: نكملو للنموذج البديل الموالي
+      }
+      if (res.ok) {
+        data = (await res.json()) as GeminiData;
+        break;
+      }
+      // نسجلو رمز الحالة ونوع الخطأ فقط (بلا المفتاح أبدًا) باش يبانو في Vercel runtime logs
+      const errBody = (await res.json().catch(() => null)) as {
+        error?: { code?: number; message?: string; status?: string; details?: { reason?: string }[] };
+      } | null;
+      const errStatus = errBody?.error?.status ?? "";
+      const errReason = errBody?.error?.details?.map((d) => d.reason ?? "").join(",") ?? "";
+      const errMessage = (errBody?.error?.message ?? "").split(key).join("[key]").slice(0, 300);
+      console.error(`[gemini] model=${model} http=${res.status} status=${errStatus} reason=${errReason} message=${errMessage}`);
+      if (res.status === 429) {
+        throw Object.assign(new Error("وصلنا لحد استعمال الذكاء المجاني لهاد الساعة. عاود المحاولة بعد شوية."), { status: 429 });
+      }
+      const keyRejected =
+        [400, 401, 403].includes(res.status) &&
+        /api[_ ]?key|API_KEY_INVALID|PERMISSION_DENIED|UNAUTHENTICATED/i.test(`${errStatus} ${errReason} ${errMessage}`);
+      if (keyRejected) {
+        throw Object.assign(
+          new Error("مفتاح الذكاء مرفوض من عند المزود. خاص صاحب الموقع يراجع GEMINI_API_KEY وتفعيل Gemini API في حسابه، ثم يعاود النشر. التدرب العادي خدام بلا ذكاء."),
+          { status: 503 },
+        );
+      }
+      if (res.status === 503 && attempt === 0) continue; // إعادة واحدة قصيرة التأخير
+      const tryNextModel =
+        res.status === 404 ||
+        res.status === 500 ||
+        res.status === 503 ||
+        (res.status === 400 && /model|not found|not supported/i.test(`${errStatus} ${errMessage}`));
+      if (!tryNextModel) {
+        throw Object.assign(new Error("خادم الذكاء ما جاوبش دابا. عاود المحاولة بعد شوية."), { status: 502 });
+      }
+      break; // نموذج غير متاح أو مضغوط: نكملو للنموذج البديل الموالي
     }
-    if (res.ok) {
-      data = (await res.json()) as GeminiData;
-      break;
-    }
-    // نسجلو رمز الحالة ونوع الخطأ فقط (بلا المفتاح أبدًا) باش يبانو في Vercel runtime logs
-    const errBody = (await res.json().catch(() => null)) as {
-      error?: { code?: number; message?: string; status?: string; details?: { reason?: string }[] };
-    } | null;
-    const errStatus = errBody?.error?.status ?? "";
-    const errReason = errBody?.error?.details?.map((d) => d.reason ?? "").join(",") ?? "";
-    const errMessage = (errBody?.error?.message ?? "").split(key).join("[key]").slice(0, 300);
-    console.error(`[gemini] model=${model} http=${res.status} status=${errStatus} reason=${errReason} message=${errMessage}`);
-    if (res.status === 429) {
-      throw Object.assign(new Error("وصلنا لحد استعمال الذكاء المجاني لهاد الساعة. عاود المحاولة بعد شوية."), { status: 429 });
-    }
-    const keyRejected =
-      [400, 401, 403].includes(res.status) &&
-      /api[_ ]?key|API_KEY_INVALID|PERMISSION_DENIED|UNAUTHENTICATED/i.test(`${errStatus} ${errReason} ${errMessage}`);
-    if (keyRejected) {
-      throw Object.assign(
-        new Error("مفتاح الذكاء مرفوض من عند المزود. خاص صاحب الموقع يراجع GEMINI_API_KEY وتفعيل Gemini API في حسابه، ثم يعاود النشر. التدرب العادي خدام بلا ذكاء."),
-        { status: 503 },
-      );
-    }
-    const modelUnavailable =
-      res.status === 404 ||
-      (res.status === 400 && /model|not found|not supported/i.test(`${errStatus} ${errMessage}`));
-    if (!modelUnavailable) {
-      throw Object.assign(new Error("خادم الذكاء ما جاوبش دابا. عاود المحاولة بعد شوية."), { status: 502 });
-    }
-    // نموذج غير متاح: نكملو للنموذج البديل الموالي
+    if (data) break;
   }
   if (!data) {
     throw Object.assign(new Error("خادم الذكاء ما جاوبش دابا. عاود المحاولة بعد شوية."), { status: 502 });
