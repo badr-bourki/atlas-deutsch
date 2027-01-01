@@ -226,12 +226,25 @@ export function PromoFilm({ onStart, onOpenCommunity, autoStart = false, hideWha
   const [startedOnce, setStartedOnce] = useState(autoStart);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [filmAudios, setFilmAudios] = useState<string[]>([]);
+  const [audioBlocked, setAudioBlocked] = useState(false);
   useEffect(() => {
     let alive = true;
+    let urls: string[] = [];
     import("./film-audio").then((m) => {
-      if (alive) setFilmAudios([m.film1, m.film2, m.film3, m.film4, m.film5, m.film6, m.film7, m.film8]);
+      if (!alive) return;
+      // الصوت مضمّن data: وترويسة CSP (media-src 'self' blob:) ترفض data:،
+      // فنحوّله إلى blob: المسموح بدل إضعاف الترويسة الأمنية.
+      urls = [m.film1, m.film2, m.film3, m.film4, m.film5, m.film6, m.film7, m.film8].map((uri) => {
+        const [head, b64] = uri.split(",");
+        const mime = /data:([^;]+)/.exec(head ?? "")?.[1] ?? "audio/mpeg";
+        const bin = atob(b64 ?? "");
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return URL.createObjectURL(new Blob([bytes], { type: mime }));
+      });
+      setFilmAudios(urls);
     }).catch(() => undefined);
-    return () => { alive = false; };
+    return () => { alive = false; urls.forEach((u) => URL.revokeObjectURL(u)); };
   }, []);
   const { index, local } = filmSceneAt(elapsed);
   const ended = elapsed >= FILM_TOTAL - 0.01;
@@ -256,7 +269,14 @@ export function PromoFilm({ onStart, onOpenCommunity, autoStart = false, hideWha
     const src = filmAudios[index];
     if (!src) return;
     if (!a.src.endsWith(src)) { a.src = src; a.currentTime = 0; }
-    void a.play().catch(() => undefined);
+    void a.play().then(() => setAudioBlocked(false)).catch((e: unknown) => {
+      // إن منع المتصفح التشغيل التلقائي بالصوت لا نعرض فيديو صامتًا كأنه يعمل:
+      // نوقف التقدم ونعرض زر تشغيل صريحًا يبدأ الصوت بضغطة المستخدم.
+      if (e instanceof DOMException && e.name === "NotAllowedError") {
+        setAudioBlocked(true);
+        setPlaying(false);
+      }
+    });
   }, [playing, index, filmAudios]);
 
   useEffect(() => () => { audioRef.current?.pause(); }, []);
@@ -465,6 +485,30 @@ export function PromoFilm({ onStart, onOpenCommunity, autoStart = false, hideWha
             </span>
             <span className="font-display text-xl font-black drop-shadow">شاهد فيلم Atlas Deutsch</span>
             <span className="flex items-center gap-1.5 text-sm font-bold text-white/90"><Volume2 size={16} /> بتعليق صوتي بالدارجة · حوالي دقيقة</span>
+          </button>
+        )}
+
+        {audioBlocked && (
+          <button
+            onClick={() => {
+              setAudioBlocked(false);
+              setStartedOnce(true);
+              setPlaying(true);
+              // تشغيل مباشر داخل ضغطة المستخدم نفسها حتى يقبله المتصفح
+              const a = audioRef.current;
+              const src = filmAudios[index];
+              if (a && src) {
+                if (!a.src.endsWith(src)) { a.src = src; a.currentTime = 0; }
+                void a.play().catch(() => undefined);
+              }
+            }}
+            aria-label="تشغيل الفيديو بصوته"
+            className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 bg-black/35 backdrop-blur-[1px]">
+            <span className="flex h-20 w-20 items-center justify-center rounded-full bg-[var(--gold)] text-[#1e2a22] shadow-2xl">
+              <Play size={38} className="ms-1" />
+            </span>
+            <span className="font-display text-xl font-black drop-shadow">اضغط لتشغيل الفيديو بصوته</span>
+            <span className="flex items-center gap-1.5 text-sm font-bold text-white/90"><Volume2 size={16} /> بتعليق صوتي بالدارجة</span>
           </button>
         )}
 
