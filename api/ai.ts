@@ -41,27 +41,69 @@ async function geminiJson(prompt: string): Promise<Record<string, unknown>> {
       { status: 503 },
     );
   }
-  const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
-  const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { responseMimeType: "application/json", temperature: 0.4 },
-      }),
-    },
-  );
-  if (res.status === 429) {
-    throw Object.assign(new Error("وصلنا لحد استعمال الذكاء المجاني لهاد الساعة. عاود المحاولة بعد شوية."), { status: 429 });
+  // إلا كان النموذج غير متاح لهاد المفتاح/المشروع (404 أو 400 خاص بالنموذج)
+  // نجربو البدائل بالترتيب، وكنوقفو عند أول نجاح أو خطأ مفتاح/حصة واضح.
+  const models = [...new Set([
+    process.env.GEMINI_MODEL,
+    "gemini-2.5-flash",
+    "gemini-flash-latest",
+    "gemini-2.0-flash",
+  ].filter((m): m is string => Boolean(m)))];
+  type GeminiData = { candidates?: { content?: { parts?: { text?: string }[] } }[] };
+  let data: GeminiData | null = null;
+  for (const model of models) {
+    let res: Response;
+    try {
+      res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: { responseMimeType: "application/json", temperature: 0.4 },
+          }),
+        },
+      );
+    } catch {
+      console.error(`[gemini] model=${model} network-error`);
+      throw Object.assign(new Error("خادم الذكاء ما جاوبش دابا. عاود المحاولة بعد شوية."), { status: 502 });
+    }
+    if (res.ok) {
+      data = (await res.json()) as GeminiData;
+      break;
+    }
+    // نسجلو رمز الحالة ونوع الخطأ فقط (بلا المفتاح أبدًا) باش يبانو في Vercel runtime logs
+    const errBody = (await res.json().catch(() => null)) as {
+      error?: { code?: number; message?: string; status?: string; details?: { reason?: string }[] };
+    } | null;
+    const errStatus = errBody?.error?.status ?? "";
+    const errReason = errBody?.error?.details?.map((d) => d.reason ?? "").join(",") ?? "";
+    const errMessage = (errBody?.error?.message ?? "").split(key).join("[key]").slice(0, 300);
+    console.error(`[gemini] model=${model} http=${res.status} status=${errStatus} reason=${errReason} message=${errMessage}`);
+    if (res.status === 429) {
+      throw Object.assign(new Error("وصلنا لحد استعمال الذكاء المجاني لهاد الساعة. عاود المحاولة بعد شوية."), { status: 429 });
+    }
+    const keyRejected =
+      [400, 401, 403].includes(res.status) &&
+      /api[_ ]?key|API_KEY_INVALID|PERMISSION_DENIED|UNAUTHENTICATED/i.test(`${errStatus} ${errReason} ${errMessage}`);
+    if (keyRejected) {
+      throw Object.assign(
+        new Error("مفتاح الذكاء مرفوض من عند المزود. خاص صاحب الموقع يراجع GEMINI_API_KEY وتفعيل Gemini API في حسابه، ثم يعاود النشر. التدرب العادي خدام بلا ذكاء."),
+        { status: 503 },
+      );
+    }
+    const modelUnavailable =
+      res.status === 404 ||
+      (res.status === 400 && /model|not found|not supported/i.test(`${errStatus} ${errMessage}`));
+    if (!modelUnavailable) {
+      throw Object.assign(new Error("خادم الذكاء ما جاوبش دابا. عاود المحاولة بعد شوية."), { status: 502 });
+    }
+    // نموذج غير متاح: نكملو للنموذج البديل الموالي
   }
-  if (!res.ok) {
+  if (!data) {
     throw Object.assign(new Error("خادم الذكاء ما جاوبش دابا. عاود المحاولة بعد شوية."), { status: 502 });
   }
-  const data = (await res.json()) as {
-    candidates?: { content?: { parts?: { text?: string }[] } }[];
-  };
   const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
   try {
     return JSON.parse(text) as Record<string, unknown>;
