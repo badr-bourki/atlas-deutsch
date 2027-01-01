@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ar" dir="rtl" data-design="classic">
+<html lang="ar" dir="rtl">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -16,12 +16,7 @@
           }
         } catch (e) { t = "light"; }
         document.documentElement.dataset.theme = t;
-        var d = "classic";
-        try { d = localStorage.getItem("atlas-design") === "peak" ? "peak" : "classic"; } catch (e) { d = "classic"; }
-        document.documentElement.dataset.design = d;
-        document.documentElement.style.background = d === "peak"
-          ? (t === "dark" ? "#071426" : "#fbf5e8")
-          : (t === "dark" ? "#071c30" : "#ffffff");
+        document.documentElement.style.background = t === "dark" ? "#071c30" : "#ffffff";
         var m = document.getElementById("theme-color-meta");
         if (m) m.setAttribute("content", t === "dark" ? "#06182b" : "#ffffff");
       })();
@@ -29,7 +24,7 @@
     <link rel="canonical" href="https://atlas-deutsch.vercel.app/" />
     <meta name="description" content="Atlas Deutsch — التحضير لامتحان telc B1 وB2 بنظام الامتحان نفسه وبشرح الدارجة المغربية: Lesen، Sprachbausteine، Hören، Schreiben، Sprechen ومحاكاة كاملة." />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="apple-touch-icon" href="/icon.svg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Atlas Deutsch" />
@@ -37,11 +32,13 @@
     <meta property="og:title" content="Atlas Deutsch — التحضير لامتحان telc B1 وB2" />
     <meta property="og:description" content="تدرّب على أقسام telc الخمسة بنظام الامتحان نفسه وبشرح الدارجة، من جبال الأطلس حتى برلين، خطوة بخطوة." />
     <meta property="og:url" content="https://atlas-deutsch.vercel.app/" />
-    <meta property="og:image" content="https://atlas-deutsch.vercel.app/icon.svg" />
-    <meta name="twitter:card" content="summary" />
+    <meta property="og:image" content="https://atlas-deutsch.vercel.app/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Atlas Deutsch — التحضير لامتحان telc B1 وB2" />
     <meta name="twitter:description" content="تدرّب على أقسام telc الخمسة بنظام الامتحان نفسه وبشرح الدارجة، من جبال الأطلس حتى برلين، خطوة بخطوة." />
-    <meta name="twitter:image" content="https://atlas-deutsch.vercel.app/icon.svg" />
+    <meta name="twitter:image" content="https://atlas-deutsch.vercel.app/og-image.png" />
     <title>Atlas Deutsch — التحضير لامتحان telc B1 وB2</title>
       <script type="application/ld+json">
       {"@context":"https://schema.org","@type":"WebSite","name":"Atlas Deutsch","url":"https://atlas-deutsch.vercel.app/","inLanguage":"ar-MA","description":"التحضير لامتحان telc B1 وB2 بنظام الامتحان نفسه وبشرح الدارجة المغربية."}

@@ -1,6 +1,6 @@
 /* Atlas Deutsch service worker: app shell offline, never cache API/auth. */
-const CACHE = "atlas-deutsch-v1";
-const CORE = ["/", "/manifest.webmanifest", "/favicon.svg", "/icon.svg"];
+const CACHE = "atlas-deutsch-v2";
+const CORE = ["/", "/manifest.webmanifest", "/favicon.svg", "/icon.svg", "/icon-192.png", "/icon-512.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(CORE)).then(() => self.skipWaiting()));

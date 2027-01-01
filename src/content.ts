@@ -489,6 +489,37 @@ EXERCISES.push(...EXTRA_LESEN_B2_A, ...EXTRA_LESEN_SPRACH_B2_B, ...EXTRA_B1_C, .
 // وB1 Lesen Teil 1 ‏(4) وTeil 2 ‏(6) وSprachbausteine Teil 1 ‏(6).
 EXERCISES.push(...EXTRA_LESEN_SPRACH_E);
 
+// توزيع موضع الجواب الصحيح في أسئلة الخيارات الثلاثة: في البيانات الخام
+// الجواب غالبًا هو الأول، فكنخلطو الخيارات بترتيب ثابت لكل تمرين وسؤال
+// (نفس الترتيب في كل زيارة وكل جهاز، والجواب كيبقى هو نفسه بالنص).
+// أسئلة richtig/falsch وقوائم المطابقة (أكثر من 4 خيارات) ما كتتخلطش.
+for (const exercise of EXERCISES) {
+  exercise.questions.forEach((question, qi) => {
+    if (question.options.length !== 3) return;
+    let seed = 2166136261;
+    const key = `${exercise.id}#${qi}`;
+    for (let i = 0; i < key.length; i++) {
+      seed ^= key.charCodeAt(i);
+      seed = Math.imul(seed, 16777619);
+    }
+    const rand = () => {
+      seed = Math.imul(seed ^ (seed >>> 15), 2246822519);
+      seed ^= seed >>> 13;
+      return (seed >>> 0) / 4294967296;
+    };
+    const order = [0, 1, 2];
+    for (let i = 2; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      const tmp = order[i] as number;
+      order[i] = order[j] as number;
+      order[j] = tmp;
+    }
+    const original = question.options;
+    question.options = order.map((i) => original[i] as string);
+    question.answer = order.indexOf(question.answer);
+  });
+}
+
 export const WRITING_TASKS: WritingTask[] = [
   {
     id: "b1-schreiben-1", level: "B1",
@@ -527,7 +558,7 @@ export const WRITING_TASKS: WritingTask[] = [
     ],
   },
   {
-    id: "b2-schreiben-1", level: "B2",
+    id: "b2-schreiben-1", level: "B2", kind: "Beschwerde",
     titleAr: "شكوى رسمية — دورة ملغاة",
     situationDe: "Sie haben sich für einen Computerkurs angemeldet und bereits bezahlt. Der Kurs wurde kurzfristig abgesagt, aber Sie haben Ihr Geld noch nicht zurückbekommen. Schreiben Sie eine E-Mail an die Kursleitung. Behandeln Sie mindestens drei der vier Punkte.",
     leitpunkte: [
@@ -545,7 +576,7 @@ export const WRITING_TASKS: WritingTask[] = [
     ],
   },
   {
-    id: "b2-schreiben-2", level: "B2",
+    id: "b2-schreiben-2", level: "B2", kind: "Anfrage",
     titleAr: "طلب معلومات — عمل تطوعي",
     situationDe: "Sie haben eine Anzeige gelesen: Eine Organisation sucht Ehrenamtliche, die Kinder bei den Hausaufgaben unterstützen. Sie interessieren sich dafür. Schreiben Sie eine E-Mail an die Organisation. Behandeln Sie mindestens drei der vier Punkte.",
     leitpunkte: [
@@ -581,16 +612,17 @@ WRITING_TASKS.push(...EXTRA_WRITING_B1_2, ...EXTRA_WRITING_B2);
 export const SPEAKING_CARDS: SpeakingCard[] = [
   {
     id: "b1-sprechen-1", level: "B1", teil: 1,
-    titleDe: "Einander kennenlernen", titleAr: "التعارف مع الشريك",
-    taskDe: "Stellen Sie sich Ihrem Partner / Ihrer Partnerin vor. Sprechen Sie über: Name, Herkunft, Wohnort, Beruf, Familie, Sprachen, Hobbys. Stellen Sie auch Fragen.",
-    taskAr: "قدّم نفسك لشريكك: الاسم، الأصل، السكن، المهنة، العائلة، اللغات، الهوايات — واسأله أسئلة أيضًا. حوالي 3 دقائق.",
+    titleDe: "Einander kennenlernen — Fragen stellen", titleAr: "التعارف: اسأل شريكك وتفاعل معه",
+    taskDe: "Sie lernen Ihren Partner / Ihre Partnerin kennen. Stellen Sie Fragen zu: Herkunft, Wohnort, Beruf oder Studium, Familie, Sprachen, Hobbys und Plänen. Reagieren Sie auf die Antworten und erzählen Sie auch kurz von sich.",
+    taskAr: "تدرّب على نصف التعارف الذي ينساه كثيرون: طرح الأسئلة والتفاعل مع أجوبة الشريك (لا مونولوغ). اسأل عن الأصل والسكن والمهنة والعائلة واللغات والهوايات والخطط، وعلّق على كل جواب بجملة. حوالي 3 دقائق.",
     points: 15, prepMinutes: 5, speakMinutes: 3,
     redemittel: [
-      { de: "Ich heiße … und komme aus Marokko.", ar: "اسمي… وأنا من المغرب." },
-      { de: "Ich wohne seit … in …", ar: "أسكن منذ… في…" },
-      { de: "Von Beruf bin ich …", ar: "مهنتي هي…" },
-      { de: "In meiner Freizeit … ich gern …", ar: "في وقت فراغي أحب…" },
-      { de: "Und du? Woher kommst du?", ar: "وأنت؟ من أين أنت؟ (اسأل شريكك!)" },
+      { de: "Woher kommst du und wo wohnst du jetzt?", ar: "من أين أنت وأين تسكن الآن؟" },
+      { de: "Was machst du beruflich? Gefällt dir deine Arbeit?", ar: "ما عملك؟ وهل يعجبك؟" },
+      { de: "Hast du Geschwister? Erzähl mir von deiner Familie.", ar: "هل لديك إخوة؟ حدثني عن عائلتك." },
+      { de: "Welche Sprachen sprichst du? Warum lernst du Deutsch?", ar: "ما اللغات التي تتكلمها؟ ولماذا تتعلم الألمانية؟" },
+      { de: "Das ist interessant! Bei mir ist es ähnlich: …", ar: "هذا مثير للاهتمام! عندي الأمر مشابه:… (تفاعل ثم اربط بنفسك)" },
+      { de: "Was machst du gern in deiner Freizeit? Und was planst du für die Zukunft?", ar: "ماذا تحب في وقت فراغك؟ وماذا تخطط للمستقبل؟" },
     ],
   },
   {

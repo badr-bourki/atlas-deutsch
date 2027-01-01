@@ -2353,7 +2353,7 @@ export const EXTRA_LESEN_SPRACH_E: Exercise[] = [
         "options": [
           "sodass",
           "damit",
-          "damit"
+          "obwohl"
         ],
         "answer": 0,
         "explainAr": "sodass كتعطي النتيجة: الكورس صباحي، لذلك ما يقدرش يحضر."
@@ -2767,7 +2767,7 @@ export const EXTRA_LESEN_SPRACH_E: Exercise[] = [
         "options": [
           "Durch",
           "Ohne",
-          "Ohne"
+          "Gegen"
         ],
         "answer": 0,
         "explainAr": "Durch meine Tätigkeit = من خلال خدمتي تعلمت..."
@@ -3140,11 +3140,11 @@ export const EXTRA_LESEN_SPRACH_E: Exercise[] = [
         "prompt": "(10)",
         "options": [
           "Antwort",
-          "Antworten",
+          "beantwortet",
           "antworten"
         ],
         "answer": 0,
-        "explainAr": "Ihre Antwort مفرد مؤنث."
+        "explainAr": "Ihre Antwort مفرد مؤنث، والفعل antworten ما كيصلحش بعد für Ihre."
       }
     ]
   },
@@ -3239,7 +3239,7 @@ export const EXTRA_LESEN_SPRACH_E: Exercise[] = [
         "options": [
           "ob",
           "weil",
-          "weil"
+          "als"
         ],
         "answer": 0,
         "explainAr": "mitteilen, ob... = يقول واش ممكن ولا لا."
@@ -3435,7 +3435,7 @@ export const EXTRA_LESEN_SPRACH_E: Exercise[] = [
         "options": [
           "sodass",
           "obwohl",
-          "obwohl"
+          "weil"
         ],
         "answer": 0,
         "explainAr": "sodass للنتيجة: الجو مشمس، لذلك كنعومو كل نهار."
@@ -3485,7 +3485,7 @@ export const EXTRA_LESEN_SPRACH_E: Exercise[] = [
         "options": [
           "zu Ende",
           "im Ende",
-          "im Ende"
+          "zum Ende"
         ],
         "answer": 0,
         "explainAr": "zu Ende sein = يسالي/يقرب يسالي."
