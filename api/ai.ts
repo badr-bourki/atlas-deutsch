@@ -217,6 +217,40 @@ function normalize(kind: string, r: Record<string, unknown>): unknown {
   };
 }
 
+// الذكاء للمسجلين فقط: نتحقق من جلسة Supabase في الخادم قبل أي استدعاء Gemini.
+async function verifiedUserId(req: Req): Promise<string> {
+  const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
+  const anonKey = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY;
+  if (!supabaseUrl || !anonKey) {
+    throw Object.assign(
+      new Error("ميزات الذكاء ما مفعّلاش بعد: خاص صاحب الموقع يكمل ربط الحسابات في إعدادات الموقع. التدرب العادي خدام كزائر."),
+      { status: 503 },
+    );
+  }
+  const auth = req.headers.authorization;
+  const token = (Array.isArray(auth) ? auth[0] : auth)?.replace(/^Bearer\s+/i, "").trim();
+  if (!token) {
+    throw Object.assign(
+      new Error("سجّل الدخول أو أنشئ حسابًا باش تستعمل الذكاء. التدرب العادي باقي مجانيًا كزائر."),
+      { status: 401 },
+    );
+  }
+  const res = await fetch(`${supabaseUrl.replace(/\/$/, "")}/auth/v1/user`, {
+    headers: { apikey: anonKey, Authorization: `Bearer ${token}` },
+  }).catch(() => null);
+  if (!res?.ok) {
+    throw Object.assign(
+      new Error("جلسة الدخول سالات أو ما صالحاش. عاود سجّل الدخول وحاول مرة أخرى."),
+      { status: 401 },
+    );
+  }
+  const user = (await res.json().catch(() => null)) as { id?: string } | null;
+  if (!user?.id) {
+    throw Object.assign(new Error("تعذّر التحقق من حسابك. عاود سجّل الدخول."), { status: 401 });
+  }
+  return user.id;
+}
+
 export default async function handler(req: Req, res: Res): Promise<void> {
   res.setHeader("Cache-Control", "no-store");
   if (req.method !== "POST") {
@@ -236,13 +270,12 @@ export default async function handler(req: Req, res: Res): Promise<void> {
     res.status(413).json({ error: "النص طويل بزاف. قصّرو وعاود المحاولة." });
     return;
   }
-  const fwd = req.headers["x-forwarded-for"];
-  const ip = (Array.isArray(fwd) ? fwd[0] : fwd)?.split(",")[0]?.trim() || "unknown";
-  if (rateLimited(ip, kind)) {
-    res.status(429).json({ error: "استعملتي الذكاء بزاف في هاد الساعة. ارتاح شوية وعاود من بعد — التدريب العادي باقي خدام." });
-    return;
-  }
   try {
+    const userId = await verifiedUserId(req);
+    if (rateLimited(userId, kind)) {
+      res.status(429).json({ error: "استعملتي الذكاء بزاف في هاد الساعة. ارتاح شوية وعاود من بعد — التدريب العادي باقي خدام." });
+      return;
+    }
     const raw = await geminiJson(buildPrompt(kind, payload));
     res.status(200).json({ result: normalize(kind, raw) });
   } catch (e) {

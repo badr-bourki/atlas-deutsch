@@ -1,15 +1,16 @@
-// واجهة أطلس Deutsch التسويقية: بطل بانورامي مغربي-ألماني، فيلم ترويجي متحرك،
+// واجهة Atlas Deutsch التسويقية: بطل بانورامي مغربي-ألماني، فيلم ترويجي متحرك،
 // وأزرار مجموعة واتساب. الهوية أصلية بالكامل (أطلس الأسد)، والأرقام من بنك المنصة الحقيقي.
-import { heroPanorama, film1, film2, film3, film4, film5, film6, film7, film8 } from "./assets-data";
+import { heroPanorama } from "./assets-data";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   BookOpen, Headphones, PenLine, MessagesSquare, Puzzle, Play, Pause,
   RotateCcw, ChevronLeft, ChevronRight, MessageCircle, Users, Timer,
-  Sparkles, GraduationCap, HeartHandshake, CircleHelp, Mic,
+  Sparkles, HeartHandshake, CircleHelp, Mic,
   Volume2, Route, X,
 } from "lucide-react";
 import { Lion } from "./Lion";
+import { AtlasPeakMark, BrandLockup } from "./Brand";
 import type { Level } from "./content";
 
 // رابط مجموعة واتساب: يُلصق هنا فقط عندما ينشئها بدر، وكل الأزرار في الموقع تتحدّث معًا.
@@ -18,7 +19,7 @@ export const WHATSAPP_GROUP_URL = "";
 export function WhatsAppButton({ onOpenCommunity, dark = false, label }: {
   onOpenCommunity?: () => void; dark?: boolean; label?: string;
 }) {
-  const text = label ?? "مجموعة أطلس Deutsch على واتساب — تعاون واستفسارات";
+  const text = label ?? "مجموعة Atlas Deutsch على واتساب — تعاون واستفسارات";
   if (WHATSAPP_GROUP_URL) {
     return (
       <a href={WHATSAPP_GROUP_URL} target="_blank" rel="noreferrer"
@@ -43,7 +44,7 @@ export function FloatingWhatsApp({ onOpenCommunity }: { onOpenCommunity: () => v
   if (WHATSAPP_GROUP_URL) {
     return (
       <a href={WHATSAPP_GROUP_URL} target="_blank" rel="noreferrer"
-        aria-label="مجموعة أطلس Deutsch على واتساب — تعاون واستفسارات"
+        aria-label="مجموعة Atlas Deutsch على واتساب — تعاون واستفسارات"
         className="fixed bottom-24 start-3 z-30 flex items-center gap-2 rounded-full bg-[#1faa59] py-2.5 pe-4 ps-3 font-black text-white shadow-2xl ring-2 ring-white/60 md:bottom-6 md:start-6">
         <MessageCircle size={22} /> <span className="hidden sm:inline">مجموعة واتساب</span>
       </a>
@@ -51,7 +52,7 @@ export function FloatingWhatsApp({ onOpenCommunity }: { onOpenCommunity: () => v
   }
   return (
     <button type="button" onClick={onOpenCommunity}
-      aria-label="مجموعة أطلس Deutsch على واتساب — تعاون واستفسارات، قريبًا"
+      aria-label="مجموعة Atlas Deutsch على واتساب — تعاون واستفسارات، قريبًا"
       className="fixed bottom-24 start-3 z-30 flex items-center gap-2 rounded-full bg-[#1faa59] py-2.5 pe-4 ps-3 font-black text-white shadow-2xl ring-2 ring-white/60 md:bottom-6 md:start-6">
       <MessageCircle size={22} />
       <span className="hidden sm:inline">مجموعة واتساب</span>
@@ -153,8 +154,8 @@ export function PanoramicHero({ level, started, onStart, onWatchFilm }: {
         <img src={heroPanorama} alt=""
           className="hero-pan h-full w-full object-cover object-[68%_center] sm:object-[60%_center] lg:object-center"
           style={{ transform: `translate(${par.x * -16}px, ${par.y * -9}px) scale(1.07)` }} />
-        <div className="absolute inset-0 bg-gradient-to-l from-[#0a2a1b]/88 via-[#0a2a1b]/38 to-transparent" />
-        <div className="absolute inset-x-0 bottom-0 h-48 bg-gradient-to-t from-[#0a2a1b]/75 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-l from-[#0B2D4E]/88 via-[#0B2D4E]/38 to-transparent" />
+        <div className="absolute inset-x-0 bottom-0 h-48 bg-gradient-to-t from-[#0B2D4E]/75 to-transparent" />
       </div>
 
       {/* علامتا الطريق فوق المنظر، في الحاسوب فقط حتى يبقى المشهد نظيفًا في الهاتف */}
@@ -166,7 +167,7 @@ export function PanoramicHero({ level, started, onStart, onWatchFilm }: {
       <div className="relative z-10 flex min-h-[430px] flex-col justify-end gap-5 p-5 pb-5 text-[#fdf6e3] sm:min-h-[500px] sm:p-8 lg:min-h-[620px] lg:p-12 lg:pb-10">
         <div className="max-w-2xl">
           <p className="inline-flex w-fit items-center gap-2 rounded-full bg-black/35 px-3 py-1 text-sm font-black text-[var(--gold)] backdrop-blur" dir="ltr">
-            <GraduationCap size={16} /> telc Deutsch B1 · B2
+            <AtlasPeakMark size={20} /> Atlas Deutsch · telc B1 · B2
           </p>
           <h1 className="font-display mt-3 text-[2rem] font-black leading-[1.12] drop-shadow-lg sm:text-5xl lg:text-6xl">
             قرب الامتحان؟
@@ -211,18 +212,18 @@ export function PanoramicHero({ level, started, onStart, onWatchFilm }: {
 
 /* ================= الفيلم الترويجي المتحرك 9:16 ================= */
 
-interface FilmScene { seconds: number; caption: string; audio: string }
+interface FilmScene { seconds: number; caption: string }
 // تعليق صوتي مولّد بالدارجة المكتوبة (صوت عربي عام، لا يوجد صوت دارجة مغربية مخصص)
 // مسجل مسبقًا لكل مشهد، ومدته تحدد مدة المشهد حتى تبقى الترجمة متزامنة.
 const FILM_SCENES: FilmScene[] = [
-  { seconds: 6.8, caption: "قرب الامتحان ومعرفتيش منين تبدا؟ الوقت كيجري، لكن الخطة واضحة هنا.", audio: film1 },
-  { seconds: 6.1, caption: "أطلس معاك خطوة بخطوة، من جبال الأطلس حتى أفق برلين.", audio: film2 },
-  { seconds: 8.6, caption: "تدرّب على أقسام الامتحان كلها: القراءة، القواعد، الاستماع، الكتابة، والمحادثة.", audio: film3 },
-  { seconds: 7.5, caption: "تدرّب بحال الامتحان الحقيقي: أربعين سؤالًا، خمسة أجزاء، في تسعين دقيقة.", audio: film4 },
-  { seconds: 7.3, caption: "وجد الفكرة والرأي والتجربة ديالك، وياسمين تتكلم معاك حتى تثق بنفسك.", audio: film5 },
-  { seconds: 6.5, caption: "ونتدرّبو معاك في مجموعة واتساب للتعاون والاستفسارات، قريبًا.", audio: film6 },
-  { seconds: 9.8, caption: "بنك أصلي بشرح الدارجة: مئة واثنان وثلاثون تمرينًا في المستوى الأول، وثمانية وستون في المستوى الثاني.", audio: film7 },
-  { seconds: 5.1, caption: "بدا التدريب دابا، وخلّي أطلس يرافقك حتى النجاح.", audio: film8 },
+  { seconds: 6.8, caption: "قرب الامتحان ومعرفتيش منين تبدا؟ الوقت كيجري، لكن الخطة واضحة هنا." },
+  { seconds: 6.1, caption: "أطلس معاك خطوة بخطوة، من جبال الأطلس حتى أفق برلين." },
+  { seconds: 8.6, caption: "تدرّب على أقسام الامتحان كلها: القراءة، القواعد، الاستماع، الكتابة، والمحادثة." },
+  { seconds: 7.5, caption: "تدرّب بحال الامتحان الحقيقي: أربعين سؤالًا، خمسة أجزاء، في تسعين دقيقة." },
+  { seconds: 7.3, caption: "وجد الفكرة والرأي والتجربة ديالك، وياسمين تتكلم معاك حتى تثق بنفسك." },
+  { seconds: 6.5, caption: "ونتدرّبو معاك في مجموعة واتساب للتعاون والاستفسارات، قريبًا." },
+  { seconds: 9.8, caption: "بنك أصلي بشرح الدارجة: مئة واثنان وثلاثون تمرينًا في المستوى الأول، وثمانية وستون في المستوى الثاني." },
+  { seconds: 5.1, caption: "بدا التدريب دابا، وخلّي أطلس يرافقك حتى النجاح." },
 ];
 const FILM_TOTAL = FILM_SCENES.reduce((s, x) => s + x.seconds, 0);
 
@@ -244,6 +245,14 @@ export function PromoFilm({ onStart, onOpenCommunity, autoStart = false, hideWha
   const [playing, setPlaying] = useState(autoStart);
   const [startedOnce, setStartedOnce] = useState(autoStart);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const [filmAudios, setFilmAudios] = useState<string[]>([]);
+  useEffect(() => {
+    let alive = true;
+    import("./film-audio").then((m) => {
+      if (alive) setFilmAudios([m.film1, m.film2, m.film3, m.film4, m.film5, m.film6, m.film7, m.film8]);
+    }).catch(() => undefined);
+    return () => { alive = false; };
+  }, []);
   const { index, local } = filmSceneAt(elapsed);
   const ended = elapsed >= FILM_TOTAL - 0.01;
 
@@ -264,11 +273,11 @@ export function PromoFilm({ onStart, onOpenCommunity, autoStart = false, hideWha
     const a = audioRef.current;
     if (!a) return;
     if (!playing) { a.pause(); return; }
-    const src = FILM_SCENES[index]?.audio;
+    const src = filmAudios[index];
     if (!src) return;
     if (!a.src.endsWith(src)) { a.src = src; a.currentTime = 0; }
     void a.play().catch(() => undefined);
-  }, [playing, index]);
+  }, [playing, index, filmAudios]);
 
   useEffect(() => () => { audioRef.current?.pause(); }, []);
 
@@ -294,16 +303,16 @@ export function PromoFilm({ onStart, onOpenCommunity, autoStart = false, hideWha
   const cd = `${String(Math.floor(countdown / 60)).padStart(2, "0")}:${String(countdown % 60).padStart(2, "0")}`;
 
   const sections = [
-    { icon: BookOpen, de: "Lesen", ar: "القراءة", pts: 75, color: "#14532d" },
-    { icon: Puzzle, de: "Sprachbausteine", ar: "القواعد والمفردات", pts: 30, color: "#7a4a21" },
-    { icon: Headphones, de: "Hören", ar: "الاستماع", pts: 75, color: "#1d5c7a" },
-    { icon: PenLine, de: "Schreiben", ar: "الكتابة", pts: 45, color: "#c0562f" },
-    { icon: MessagesSquare, de: "Sprechen", ar: "المحادثة", pts: 75, color: "#8a2f4b" },
+    { icon: BookOpen, de: "Lesen", ar: "القراءة", pts: 75, color: "#0B2D4E" },
+    { icon: Puzzle, de: "Sprachbausteine", ar: "القواعد والمفردات", pts: 30, color: "#B44A2E" },
+    { icon: Headphones, de: "Hören", ar: "الاستماع", pts: 75, color: "#146B7A" },
+    { icon: PenLine, de: "Schreiben", ar: "الكتابة", pts: 45, color: "#96690F" },
+    { icon: MessagesSquare, de: "Sprechen", ar: "المحادثة", pts: 75, color: "#0E7A5E" },
   ];
 
   return (
     <div className="mx-auto w-full max-w-[340px]">
-      <div className="relative aspect-[9/16] overflow-hidden rounded-[2rem] bg-[#0a2a1b] text-[#fdf6e3] shadow-2xl ring-1 ring-black/30">
+      <div className="relative aspect-[9/16] overflow-hidden rounded-[2rem] bg-[#0B2D4E] text-[#fdf6e3] shadow-2xl ring-1 ring-black/30">
         <audio ref={audioRef} preload="none" aria-label="التعليق الصوتي بالدارجة للفيديو الترويجي" />
         {/* أشرطة تقدم المشاهد */}
         <div className="absolute inset-x-3 top-3 z-30 flex gap-1" dir="ltr" role="tablist" aria-label="مشاهد الفيديو">
@@ -419,7 +428,7 @@ export function PromoFilm({ onStart, onOpenCommunity, autoStart = false, hideWha
               <h3 className="font-display mt-5 text-3xl font-black leading-snug">ونتدرّبو معاك في<br />مجموعة واتساب</h3>
               <div className="mt-5 w-full rounded-3xl bg-white/95 p-4 text-start text-[#1e2a22] shadow">
                 <p className="flex items-center gap-2 font-black text-[#14532d]">
-                  <Users size={18} /> أطلس Deutsch · المجموعة
+                  <Users size={18} /> Atlas Deutsch · المجموعة
                 </p>
                 <p className="mt-2 rounded-2xl bg-[#e7f6ec] p-3 font-bold" dir="ltr">
                   Thema: Fernsehen bildet — Wer hat ein Beispiel?
@@ -451,7 +460,7 @@ export function PromoFilm({ onStart, onOpenCommunity, autoStart = false, hideWha
           {index === 7 && (
             <>
               <Lion mood="celebrate" size={150} />
-              <h3 className="font-display mt-2 text-4xl font-black">أطلس <span dir="ltr">Deutsch</span></h3>
+              <div className="mt-2 flex justify-center"><BrandLockup size={54} tone="dark" /></div>
               <p className="mt-2 font-bold text-white/90">تحضير telc B1 · B2 بالدارجة</p>
               <button onClick={() => onStart("B1")}
                 className="mt-6 rounded-full bg-[#1faa59] px-8 py-3.5 text-lg font-black text-white shadow-2xl transition hover:bg-[#178a47]">
@@ -474,7 +483,7 @@ export function PromoFilm({ onStart, onOpenCommunity, autoStart = false, hideWha
             <span className="flex h-20 w-20 items-center justify-center rounded-full bg-[var(--gold)] text-[#1e2a22] shadow-2xl">
               <Play size={38} className="ms-1" />
             </span>
-            <span className="font-display text-xl font-black drop-shadow">شاهد فيلم أطلس Deutsch</span>
+            <span className="font-display text-xl font-black drop-shadow">شاهد فيلم Atlas Deutsch</span>
             <span className="flex items-center gap-1.5 text-sm font-bold text-white/90"><Volume2 size={16} /> بتعليق صوتي بالدارجة · حوالي دقيقة</span>
           </button>
         )}
@@ -529,7 +538,7 @@ export function PromoFilmModal({ open, onClose, onStart, onOpenCommunity }: {
   // بوابة إلى body: جدّ متحرك (pop-in) كان يجعل fixed يتموضع أسفل الصفحة
   return createPortal(
     <div className="backdrop-in fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 backdrop-blur-sm sm:p-6"
-      role="dialog" aria-modal="true" aria-label="فيديو توضيحي — أطلس Deutsch"
+      role="dialog" aria-modal="true" aria-label="فيديو توضيحي — Atlas Deutsch"
       onClick={onClose}>
       <div className="modal-in relative max-h-full w-[min(92vw,calc((100dvh-7rem)*9/16),380px)] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
         <button onClick={onClose} aria-label="إغلاق الفيديو"
@@ -562,7 +571,7 @@ export function CommunityView({ onStart, onPartner }: {
         <span className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-[#1faa59] text-white shadow-2xl">
           <MessageCircle size={42} />
         </span>
-        <h1 className="font-display mt-4 text-3xl font-black sm:text-4xl">مجتمع أطلس Deutsch</h1>
+        <h1 className="font-display mt-4 text-3xl font-black sm:text-4xl">مجتمع Atlas Deutsch</h1>
         <p className="mx-auto mt-3 max-w-xl font-bold leading-relaxed opacity-95">
           مجموعة واتساب لطلبة telc B1 وB2: تعاون واستفسارات وشركاء محادثة،
           لأن التحضير مع الجماعة أسهل من التحضير بوحدك.

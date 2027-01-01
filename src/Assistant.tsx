@@ -417,10 +417,12 @@ function AtlasPanel({ level, sectionDe, titleAr, hints, hintKey, answered, conte
       setChat((c) => [...c, { role: "atlas", text: r.answerAr }]);
       setMood("encourage");
     },
-    onError: () => {
+    onError: (e) => {
       setChat((c) => [...c, {
         role: "atlas",
-        text: "تعذّر الاتصال بذكاء أطلس دابا — ما شي مشكل: التلميحات المتدرجة لتحت خدامة من بيانات التمرين نفسه، وعاود سؤالك من بعد.",
+        text: e instanceof Error
+          ? `${e.message} التلميحات المتدرجة لتحت خدامة من بيانات التمرين نفسه بلا ذكاء.`
+          : "تعذّر الاتصال بذكاء أطلس دابا — التلميحات المتدرجة لتحت خدامة من بيانات التمرين نفسه.",
       }]);
     },
   });

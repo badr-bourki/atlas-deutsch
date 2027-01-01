@@ -1,4 +1,4 @@
--- أطلس Deutsch — مخطط قاعدة البيانات للنسخة السحابية
+-- Atlas Deutsch — مخطط قاعدة البيانات للنسخة السحابية
 -- الصق هاد الملف كامل في Supabase → SQL Editor → Run. آمن تعاود تشغيله.
 -- كل طالب كيشوف وكيكتب غير بياناته هو (RLS: auth.uid() = user_id).
 
@@ -9,8 +9,15 @@ create table if not exists public.profiles (
   id uuid primary key references auth.users (id) on delete cascade,
   email text,
   display_name text,
-  created_at timestamptz not null default now()
+  target_level text not null default 'B1' check (target_level in ('B1', 'B2')),
+  daily_minutes int not null default 30 check (daily_minutes between 5 and 600),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
 );
+-- تحديث آمن إلا كان الجدول موجودًا من نسخة سابقة
+alter table public.profiles add column if not exists target_level text not null default 'B1';
+alter table public.profiles add column if not exists daily_minutes int not null default 30;
+alter table public.profiles add column if not exists updated_at timestamptz not null default now();
 
 -- كل نتيجة تمرين أو محاكاة
 create table if not exists public.attempts (

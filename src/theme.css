@@ -1,4 +1,5 @@
-@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@700;800;900&family=Rubik:wght@400;500;600;700;800;900&display=swap');
+/* هوية Atlas Peak: Plus Jakarta Sans للاتيني وIBM Plex Sans Arabic للعربية */
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 @import "tailwindcss";
 
 @theme {
@@ -10,26 +11,33 @@
   --text-2xl: 24px; --text-2xl--line-height: 32px;
   --text-3xl: 30px; --text-3xl--line-height: 36px;
   --text-4xl: 36px; --text-4xl--line-height: 40px;
-  --font-sans: "Rubik", system-ui, sans-serif;
+  --font-sans: "IBM Plex Sans Arabic", "Plus Jakarta Sans", system-ui, sans-serif;
 }
 
 :root {
   color-scheme: light dark;
-  --bg: #f7f0e1;
+  /* لوحة Atlas Peak */
+  --brand-night: #0B2D4E;
+  --brand-emerald: #0E7A5E;
+  --brand-terra: #C85A3C;
+  --brand-gold: #E9B44C;
+  --brand-sand: #F3E8D3;
+  --brand-peach: #F8C9A6;
+  --bg: #f7efe0;
   --surface: #fffdf8;
-  --surface2: #f3e6cf;
-  --text: #22303a;
-  --dim: #68757c;
-  --border: #e0cda8;
-  --accent: #14532d;
-  --on-accent: #fdf6e3;
-  --terra: #bc4f28;
-  --gold: #d9a441;
-  --night: #173a4d;
-  --sky: #2e6f8e;
+  --surface2: #F3E8D3;
+  --text: #14304a;
+  --dim: #55656e;
+  --border: #e2cda6;
+  --accent: #0E7A5E;
+  --on-accent: #fff8ec;
+  --terra: #B44A2E; /* درجة أغمق من تراكوتا الهوية لتباين النص والأزرار */
+  --gold: #E9B44C;
+  --night: #0B2D4E;
+  --sky: #146b7a;
   --plum: #8a2f4b;
-  --panel: #173a4d;
-  --panel-text: #fdf6e3;
+  --panel: #0B2D4E;
+  --panel-text: #F3E8D3;
   --good: #1e9e6a;
   --bad: #c0392b;
   --radius: 16px;
@@ -42,16 +50,18 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #101c26;
-    --surface: #182635;
-    --surface2: #203242;
-    --text: #f3ecdc;
-    --dim: #a9bcc4;
-    --border: #2e4557;
-    --accent: #d9a441;
-    --on-accent: #22303a;
+    --bg: #081e33;
+    --surface: #0f2c47;
+    --surface2: #173a5c;
+    --text: #F3E8D3;
+    --dim: #b9c6cf;
+    --border: #2b4c6e;
+    --accent: #E9B44C;
+    --on-accent: #0B2D4E;
     --terra: #e07a4e;
-    --panel: #0d2733;
+    --gold: #E9B44C;
+    --panel: #06182b;
+    --panel-text: #F3E8D3;
   }
 }
 
@@ -59,13 +69,13 @@ body {
   font-family: var(--font-sans);
   background-color: var(--bg);
   background-image:
-    radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--gold) 22%, transparent) 1px, transparent 0);
+    radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--brand-terra) 13%, transparent) 1px, transparent 0);
   background-size: 26px 26px;
 }
 
 /* زخرفة زليج خفيفة جدًا: نجمة ثمانية مكررة بشفافية منخفضة */
 .zellige {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'%3E%3Cg fill='none' stroke='%23d9a441' stroke-opacity='0.16' stroke-width='1.4'%3E%3Cpath d='M36 6 L44 28 L66 36 L44 44 L36 66 L28 44 L6 36 L28 28 Z'/%3E%3Ccircle cx='36' cy='36' r='7'/%3E%3C/g%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'%3E%3Cg fill='none' stroke='%23E9B44C' stroke-opacity='0.13' stroke-width='1.4'%3E%3Cpath d='M36 6 L44 28 L66 36 L44 44 L36 66 L28 44 L6 36 L28 28 Z'/%3E%3Ccircle cx='36' cy='36' r='7'/%3E%3C/g%3E%3C/svg%3E");
 }
 
 @layer base {
@@ -145,10 +155,11 @@ button[class*="rounded-2xl"]:not(:disabled):active { transform: scale(.995); }
 }
 
 /* هوية مغربية-ألمانية: خط عرض عربي، قوس أندلسي، وحركة المشهد البانورامي والفيلم */
-.font-display { font-family: "Cairo", "Rubik", system-ui, sans-serif; }
+.font-display { font-family: "IBM Plex Sans Arabic", "Plus Jakarta Sans", system-ui, sans-serif; }
+.font-brand { font-family: "Plus Jakarta Sans", "IBM Plex Sans Arabic", system-ui, sans-serif; }
 .arch { border-radius: 6.5rem 6.5rem 1.5rem 1.5rem; }
 .german-ribbon {
-  background: linear-gradient(to left, #1e2a22 0 33%, #c0392b 33% 66%, #d9a441 66% 100%);
+  background: linear-gradient(to left, #0B2D4E 0 33%, #C85A3C 33% 66%, #E9B44C 66% 100%);
 }
 
 @keyframes hero-pan {

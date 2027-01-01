@@ -4,16 +4,20 @@ import {
   BookOpen, Headphones, PenLine, MessagesSquare, Puzzle, Timer, Target,
   Library, NotebookPen, TrendingUp, Home, Dumbbell, Play, Square, Check,
   X, ChevronLeft, ChevronRight, Upload, Trash2, Sparkles, CalendarCheck, Stethoscope,
-  Award, RotateCcw, Eye, EyeOff, GraduationCap, FileText, Volume2, Brain, CalendarClock,
-  LayoutDashboard, Users, MessageCircle, Map as MapIcon, Menu,
+  Award, RotateCcw, Eye, EyeOff, FileText, Volume2, Brain, CalendarClock,
+  LayoutDashboard, Users, MessageCircle, Map as MapIcon, Menu, UserRound, ShieldCheck, Scale, Info, Mail, Settings2 as SettingsIcon,
 } from "lucide-react";
 import { api, type ApiResponse } from "./api";
 import { AuthBar } from "./AuthBar";
+import { AuthPage, ProfilePage, type AuthMode } from "./AuthPages";
+import { InfoPageView } from "./LegalPages";
+import { EXAM_STRATEGIES } from "./exam-strategy";
 import {
   EXAM, EXERCISES, WRITING_TASKS, SPEAKING_CARDS, REDEMITTEL, VOCAB, MEMO_PACKS_B1,
   type Exercise, type Level, type Section, type WritingTask, type SpeakingCard
 } from "./content";
 import { Lion, LION_LINES, type LionMood } from "./Lion";
+import { BrandLockup } from "./Brand";
 import { PartnerView } from "./Partner";
 import { ExerciseAssistant, WritingAssistant, SpeakingAssistant } from "./Assistant";
 import { PanoramicHero, PromoFilmModal, CommunityView, WhatsAppButton, FloatingWhatsApp } from "./Showcase";
@@ -29,15 +33,15 @@ async function fileToBase64(file: File): Promise<{ dataBase64: string; mimeType:
 type State = ApiResponse<typeof api, "getState">;
 type WritingFeedback = ApiResponse<typeof api, "correctWriting">["feedback"];
 type SpeakingFeedback = ApiResponse<typeof api, "evaluateSpeaking">["feedback"];
-type View = "home" | "dashboard" | "level" | "section" | "community" | "train" | "exercise" | "mock" | "schreiben" | "sprechen" | "redemittel" | "diagnostic" | "errors" | "pdfs" | "progress" | "coverage" | "memo" | "partner";
+type View = "home" | "dashboard" | "level" | "section" | "community" | "train" | "exercise" | "mock" | "schreiben" | "sprechen" | "redemittel" | "diagnostic" | "errors" | "pdfs" | "progress" | "coverage" | "memo" | "partner" | "auth" | "profile" | "privacy" | "terms" | "about" | "contact";
 
 const SECTION_ICON: Record<Section, typeof BookOpen> = {
   Lesen: BookOpen, Sprachbausteine: Puzzle, Hören: Headphones, Schreiben: PenLine, Sprechen: MessagesSquare,
 };
-// لون مميز لكل مادة يكسر هيمنة الأخضر: ليلي وتراكوتا وسماوي وذهبي وخوخي
+// لون مميز لكل مادة من لوحة Atlas Peak، بدرجات داكنة كافية لنص أبيض فوقها
 const SECTION_COLOR: Record<Section, string> = {
-  Lesen: "#173a4d", Sprachbausteine: "#bc4f28", Hören: "#2e6f8e",
-  Schreiben: "#b07d1e", Sprechen: "#8a2f4b",
+  Lesen: "#0B2D4E", Sprachbausteine: "#B44A2E", Hören: "#146B7A",
+  Schreiben: "#96690F", Sprechen: "#0E7A5E",
 };
 const SECTION_AR: Record<Section, string> = {
   Lesen: "القراءة", Sprachbausteine: "القواعد والمفردات", Hören: "الاستماع", Schreiben: "الكتابة", Sprechen: "المحادثة",
@@ -55,27 +59,59 @@ function useCountdown(totalSeconds: number, running: boolean) {
 }
 const fmt = (s: number) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 
+let speechRun = 0;
 function speakGerman(lines: string[], onEnd: () => void) {
+  const clean = lines.map((l) => l.trim()).filter(Boolean);
+  if (!("speechSynthesis" in window) || clean.length === 0) { onEnd(); return; }
+  const run = ++speechRun;
   window.speechSynthesis.cancel();
-  const voices = window.speechSynthesis.getVoices();
-  const de = voices.find((v) => v.lang.startsWith("de"));
-  let remaining = lines.length;
-  lines.forEach((line) => {
-    const u = new SpeechSynthesisUtterance(line);
-    u.lang = "de-DE";
-    if (de) u.voice = de;
-    u.rate = 0.92;
-    u.onend = () => { remaining -= 1; if (remaining <= 0) onEnd(); };
-    u.onerror = () => { remaining -= 1; if (remaining <= 0) onEnd(); };
-    window.speechSynthesis.speak(u);
-  });
+  let rate = 0.92;
+  try { rate = Math.min(1.1, Math.max(0.7, Number(localStorage.getItem("atlas-speech-rate") ?? "0.92") || 0.92)); } catch { /* ignore */ }
+  const start = () => {
+    if (run !== speechRun) return;
+    const voices = window.speechSynthesis.getVoices();
+    const de = voices.find((v) => v.lang.toLowerCase().startsWith("de-de"))
+      ?? voices.find((v) => v.lang.toLowerCase().startsWith("de"));
+    let index = 0;
+    let finished = false;
+    const finish = () => { if (!finished && run === speechRun) { finished = true; onEnd(); } };
+    const next = () => {
+      if (run !== speechRun) return;
+      if (index >= clean.length) { finish(); return; }
+      const u = new SpeechSynthesisUtterance(clean[index]);
+      index += 1;
+      u.lang = "de-DE";
+      if (de) u.voice = de;
+      u.rate = rate;
+      u.onend = next;
+      u.onerror = (e) => { if (e.error === "canceled" || e.error === "interrupted") finish(); else next(); };
+      window.speechSynthesis.speak(u);
+      // بعض متصفحات الهاتف توقف النطق الطويل؛ resume دوري يحافظ على التشغيل.
+      window.setTimeout(() => { if (run === speechRun && window.speechSynthesis.paused) window.speechSynthesis.resume(); }, 250);
+    };
+    next();
+  };
+  // الأصوات قد لا تكون جاهزة عند أول ضغطة، خصوصًا في الهاتف.
+  if (window.speechSynthesis.getVoices().length > 0) start();
+  else {
+    let started = false;
+    const once = () => { if (!started) { started = true; start(); } };
+    window.speechSynthesis.addEventListener("voiceschanged", once, { once: true });
+    window.setTimeout(once, 700);
+  }
 }
 
 export function App() {
   const queryClient = useQueryClient();
   const state = useQuery({ queryKey: ["state"], queryFn: () => api.getState({}) });
   const [level, setLevel] = useState<Level>("B1");
-  const [view, setView] = useState<View>("home");
+  const [view, setView] = useState<View>(() => {
+    const q = new URLSearchParams(window.location.search).get("view");
+    if (window.location.hash.includes("type=recovery") || q === "reset") return "auth";
+    return (["auth", "profile", "privacy", "terms", "about", "contact"].includes(q ?? "") ? q : "home") as View;
+  });
+  const [authMode, setAuthMode] = useState<AuthMode>(() =>
+    window.location.hash.includes("type=recovery") || new URLSearchParams(window.location.search).get("view") === "reset" ? "reset" : "login");
   const [sectionSel, setSectionSel] = useState<Section>("Lesen");
   const [activeExercise, setActiveExercise] = useState<Exercise | null>(null);
   const [sprechenCardId, setSprechenCardId] = useState<string | null>(null);
@@ -117,6 +153,12 @@ export function App() {
     { view: "redemittel", label: "Redemittel والمفردات", icon: Sparkles },
     { view: "coverage", label: "التغطية والمواد", icon: Library },
     { view: "pdfs", label: "مكتبة PDF", icon: FileText },
+    { view: "auth", label: "دخول / إنشاء حساب", icon: UserRound },
+    { view: "profile", label: "ملفي وإعداداتي", icon: SettingsIcon },
+    { view: "about", label: "من نحن", icon: Info },
+    { view: "contact", label: "اتصل بنا", icon: Mail },
+    { view: "privacy", label: "الخصوصية", icon: ShieldCheck },
+    { view: "terms", label: "شروط الاستعمال", icon: Scale },
   ];
 
   return (
@@ -127,15 +169,9 @@ export function App() {
           <div className="nav-glass relative overflow-hidden rounded-3xl text-[var(--panel-text)] shadow-xl ring-1 ring-white/10">
             <div className="german-ribbon h-1" aria-hidden="true" />
             <div className="flex items-center gap-2 px-3 py-2.5 sm:gap-3 sm:px-4">
-              <button onClick={() => go("home")} aria-label="أطلس Deutsch — الصفحة الرئيسية"
-                className="flex shrink-0 items-center gap-2.5 text-start">
-                <span className="arch flex h-11 w-11 items-center justify-center bg-[var(--gold)] pt-1.5 text-[#14532d] shadow">
-                  <GraduationCap size={24} strokeWidth={2.2} />
-                </span>
-                <span className="leading-tight">
-                  <span className="font-display block whitespace-nowrap text-base font-black sm:text-lg">أطلس <span dir="ltr">Deutsch</span></span>
-                  <span className="hidden text-[11px] font-bold opacity-80 sm:block" dir="ltr">telc B1 · B2 Vorbereitung</span>
-                </span>
+              <button onClick={() => go("home")} aria-label="Atlas Deutsch — الصفحة الرئيسية"
+                className="flex shrink-0 items-center text-start">
+                <BrandLockup size={44} tone="dark" tagline="telc B1 · B2 Vorbereitung" hideTaglineOnMobile />
               </button>
 
               <nav className="mx-auto hidden items-center gap-0.5 lg:flex" aria-label="التنقل الرئيسي">
@@ -157,7 +193,7 @@ export function App() {
                     </button>
                   ))}
                 </div>
-                <button onClick={() => go("community")} aria-label="مجموعة أطلس Deutsch على واتساب — تعاون واستفسارات، قريبًا"
+                <button onClick={() => go("community")} aria-label="مجموعة Atlas Deutsch على واتساب — تعاون واستفسارات، قريبًا"
                   className="hidden items-center gap-1.5 rounded-full bg-[#1faa59] px-3.5 py-2 text-sm font-black text-white shadow transition hover:bg-[#178a47] sm:flex">
                   <MessageCircle size={17} strokeWidth={2.2} /> واتساب
                   <span className="rounded-full bg-white/25 px-1.5 text-[10px] font-black">قريبًا</span>
@@ -165,6 +201,10 @@ export function App() {
                 <button onClick={() => startLevel(level)}
                   className="hidden items-center gap-1 rounded-full bg-[var(--terra)] px-4 py-2 text-sm font-black text-white shadow transition hover:brightness-110 xl:flex">
                   ابدأ {level} <ChevronLeft size={16} strokeWidth={2.4} />
+                </button>
+                <button onClick={() => go("auth")} aria-label="تسجيل الدخول أو إنشاء حساب"
+                  className="hidden h-10 items-center gap-1.5 rounded-full bg-white/10 px-3 text-sm font-black transition hover:bg-white/20 min-[1600px]:flex">
+                  <UserRound size={18} /> <span className="hidden md:inline">حسابي</span>
                 </button>
                 <button onClick={() => setMenuOpen((v) => !v)} aria-expanded={menuOpen}
                   aria-label={menuOpen ? "إغلاق قائمة التنقل" : "فتح قائمة التنقل"}
@@ -190,7 +230,7 @@ export function App() {
                     className="flex items-center gap-1 rounded-full bg-[var(--terra)] px-5 py-2.5 font-black text-white shadow">
                     ابدأ تدريب {level} <ChevronLeft size={17} />
                   </button>
-                  <button onClick={() => go("community")} aria-label="مجموعة أطلس Deutsch على واتساب — قريبًا"
+                  <button onClick={() => go("community")} aria-label="مجموعة Atlas Deutsch على واتساب — قريبًا"
                     className="flex items-center gap-1.5 rounded-full bg-[#1faa59] px-5 py-2.5 font-black text-white shadow">
                     <MessageCircle size={18} /> مجموعة واتساب
                     <span className="rounded-full bg-white/25 px-1.5 text-[10px] font-black">قريبًا</span>
@@ -203,8 +243,13 @@ export function App() {
       </header>
 
       <main className="mx-auto max-w-[1440px] px-3 pb-28 sm:px-5 md:pb-12 lg:px-8">
-        <AuthBar />
-        {state.isPending && <p className="py-16 text-center font-bold">أطلس كيجهّز ليك المنصة…</p>}
+        <AuthBar onAuth={() => go("auth")} onProfile={() => go("profile")} />
+        {(view === "auth") && <AuthPage key={authMode} initialMode={authMode} onTrain={() => startLevel(level)} onProfile={() => go("profile")} />}
+        {view === "profile" && <ProfilePage onTrain={() => startLevel(level)} onAuth={() => go("auth")} />}
+        {(view === "privacy" || view === "terms" || view === "about" || view === "contact") && (
+          <InfoPageView page={view} onCommunity={() => go("community")} onTrain={() => startLevel(level)} />
+        )}
+        {state.isPending && !["auth", "profile", "privacy", "terms", "about", "contact"].includes(view) && <p className="py-16 text-center font-bold">أطلس كيجهّز ليك المنصة…</p>}
         {state.error && (
           <div className="py-16 text-center">
             <p className="font-bold">تعذّر تحميل بياناتك.</p>
@@ -240,11 +285,8 @@ export function App() {
           <div className="german-ribbon h-1.5" aria-hidden="true" />
           <div className="zellige grid gap-8 p-6 sm:p-8 lg:grid-cols-[1.4fr_1fr_1fr_1.2fr] lg:p-10">
             <div>
-              <p className="flex items-center gap-2.5">
-                <span className="arch flex h-11 w-11 items-center justify-center bg-[var(--gold)] pt-1.5 text-[#14532d]">
-                  <GraduationCap size={24} strokeWidth={2.2} />
-                </span>
-                <span className="font-display text-2xl font-black">أطلس <span dir="ltr">Deutsch</span></span>
+              <p>
+                <BrandLockup size={52} tone="dark" tagline="telc B1 · B2 Vorbereitung" />
               </p>
               <p className="mt-3 max-w-sm font-bold leading-relaxed opacity-90">
                 تحضير telc B1 وB2 بنظام الامتحان نفسه وبشرح الدارجة، من المغرب حتى برلين.
@@ -283,6 +325,14 @@ export function App() {
               <p className="mt-3 text-sm font-bold opacity-85">مجموعة واتساب للتعاون والاستفسارات — قريبًا.</p>
             </div>
           </div>
+          <nav aria-label="روابط الموقع" className="flex flex-wrap justify-center gap-x-5 gap-y-2 border-t border-white/10 px-6 py-4 text-sm font-black">
+            <button onClick={() => go("auth")} className="hover:underline">دخول / إنشاء حساب</button>
+            <button onClick={() => go("profile")} className="hover:underline">ملفي وإعداداتي</button>
+            <button onClick={() => go("about")} className="hover:underline">من نحن</button>
+            <button onClick={() => go("contact")} className="hover:underline">اتصل بنا</button>
+            <button onClick={() => go("privacy")} className="hover:underline">الخصوصية</button>
+            <button onClick={() => go("terms")} className="hover:underline">شروط الاستعمال</button>
+          </nav>
           <p className="border-t border-white/10 px-6 py-4 text-center text-xs leading-relaxed opacity-75">
             منصة تحضير مستقلة من صنع طلبة مغاربة، غير رسمية وغير مرتبطة بـ telc. التمارين بصيغة مهام الامتحان،
             وصوت Hören وياسمين والتعليق الصوتي للفيديو مولّد، والنقاط التقديرية للتدريب فقط.
@@ -376,12 +426,12 @@ function HomeView({ level, data, go, startLevel, goSection }: {
     },
     {
       icon: MessagesSquare, title: "ياسمين، شريكتك في Sprechen",
-      text: "تكلّم بصوتك بالألمانية وياسمين ترد عليك وتسولك أسئلة متابعة بحال شريك الامتحان، بتصحيح لطيف بالدارجة وتقييم تقديري /75.",
+      text: "تكلّم بصوتك بالألمانية وياسمين ترد عليك وتسولك أسئلة متابعة بحال شريك الامتحان، بتصحيح لطيف بالدارجة وتقييم تقديري /75. ياسمين والذكاء للمسجلين، والتدرب الأساسي مجاني للزائر.",
       cta: "تكلّم مع ياسمين", action: () => go("partner"),
     },
     {
       icon: Sparkles, title: "مساعد أطلس داخل التمرين",
-      text: "تلميحات متدرجة بثلاث درجات وسؤال حر بالدارجة داخل كل تدريب — بلا كشف الجواب قبل محاولتك، ومخفي تمامًا في الامتحانات.",
+      text: "تلميحات متدرجة بثلاث درجات من بيانات التمرين، وسؤال حر بالذكاء للمسجلين — بلا كشف الجواب قبل محاولتك، ومخفي تمامًا في الامتحانات.",
       cta: "جرّب في تمرين", action: () => go("level"),
     },
     {
@@ -440,7 +490,7 @@ function HomeView({ level, data, go, startLevel, goSection }: {
       </div>
 
       {/* مزايا المنصة */}
-      <h2 className="font-display mt-14 text-3xl font-black">علاش أطلس Deutsch؟</h2>
+      <h2 className="font-display mt-14 text-3xl font-black">علاش <span dir="ltr">Atlas Deutsch</span>؟</h2>
       <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {features.map((f) => (
           <section key={f.title} className="rounded-[2rem] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm sm:p-6">
@@ -480,6 +530,23 @@ function HomeView({ level, data, go, startLevel, goSection }: {
           </button>
         </div>
       </section>
+
+      {/* استراتيجية الامتحان: تظهر في التدريب فقط، لا داخل المحاكاة */}
+      <h2 className="font-display mt-14 text-3xl font-black">استراتيجية الامتحان بالدارجة</h2>
+      <p className="mt-1 font-bold text-[var(--dim)]">ثلاث قواعد عملية قبل يوم الامتحان. هاد المساعدات ما كتظهرش داخل المحاكاة.</p>
+      <div className="mt-4 grid gap-3 lg:grid-cols-3">
+        {EXAM_STRATEGIES.map((s) => (
+          <section key={s.id} className="rounded-[2rem] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm sm:p-6">
+            <p className="font-brand text-sm font-black text-[var(--terra)]" dir="ltr">{s.titleDe}</p>
+            <h3 className="mt-1 text-xl font-black">{s.titleAr}</h3>
+            <p className="mt-2 leading-relaxed text-[var(--dim)]">{s.ruleAr}</p>
+            <ol className="mt-3 list-decimal space-y-1.5 ps-5 font-bold leading-relaxed">
+              {s.stepsAr.map((step) => <li key={step}>{step}</li>)}
+            </ol>
+            <p className="mt-4 rounded-2xl bg-[var(--surface2)] p-3 text-sm font-black leading-relaxed">تحقق سريع: {s.checkAr}</p>
+          </section>
+        ))}
+      </div>
 
       {/* مجتمع واتساب */}
       <section className="zellige mt-10 overflow-hidden rounded-[2rem] bg-[var(--panel)] p-6 text-center text-[var(--panel-text)] shadow-xl sm:p-8">
@@ -2457,7 +2524,7 @@ function MockView({ level, data, setMood, onSaved, go }: {
       });
       finishExam(scores, fbs);
     } catch {
-      setEvalError("تعذّر تقييم الشفهي الآن. إجاباتك محفوظة هنا — عاود التقييم، أو شوف النتيجة بلا نقاط شفهي.");
+      setEvalError("تعذّر تقييم الشفهي بالذكاء الآن (قد يحتاج تسجيل الدخول). إجاباتك محفوظة هنا — عاود التقييم، أو شوف النتيجة بلا نقاط شفهي.");
     }
   };
 
@@ -2984,7 +3051,7 @@ function SchreibenView({ level, data, setMood, onSaved, mock = false, onScored, 
   const tasks = (fixedTaskId
     ? WRITING_TASKS.filter((t) => t.id === fixedTaskId)
     : WRITING_TASKS.filter((t) => t.level === level))
-    .sort((a, b) => (Number(b.id.startsWith("b1-batch4")) * 4 + Number(b.id.startsWith("b1-batch2")) * 3 + Number(b.id.includes("batch5")) * 2 + Number(b.id.includes("batch3"))) - (Number(a.id.startsWith("b1-batch4")) * 4 + Number(a.id.startsWith("b1-batch2")) * 3 + Number(a.id.includes("batch5")) * 2 + Number(a.id.includes("batch3"))));
+    .sort((a, b) => (Number(b.id.startsWith("extra-b1-schreiben")) * 5 + Number(b.id.startsWith("b1-batch4")) * 4 + Number(b.id.startsWith("b1-batch2")) * 3 + Number(b.id.includes("batch5")) * 2 + Number(b.id.includes("batch3"))) - (Number(a.id.startsWith("extra-b1-schreiben")) * 5 + Number(a.id.startsWith("b1-batch4")) * 4 + Number(a.id.startsWith("b1-batch2")) * 3 + Number(a.id.includes("batch5")) * 2 + Number(a.id.includes("batch3"))));
   const [taskId, setTaskId] = useState(tasks[0]?.id ?? "");
   const [kindFilter, setKindFilter] = useState<string>("all");
   const visibleTasks = kindFilter === "all" ? tasks : tasks.filter((t) =>
@@ -3027,7 +3094,7 @@ function SchreibenView({ level, data, setMood, onSaved, mock = false, onScored, 
         });
       }
     },
-    onError: () => setError("تعذّر التصحيح الآن. تأكد من الاتصال وعاود المحاولة — نصّك محفوظ هنا."),
+    onError: (e) => setError(e instanceof Error ? `${e.message} نصّك محفوظ هنا.` : "تعذّر التصحيح الآن. نصّك محفوظ هنا."),
   });
   if (!task) return null;
   const words = text.trim() ? text.trim().split(/\s+/).length : 0;
@@ -3059,7 +3126,7 @@ function SchreibenView({ level, data, setMood, onSaved, mock = false, onScored, 
           أنجزت {new Set(data.attempts.filter((a) => a.exerciseId.startsWith("b1-batch2-schreiben")).map((a) => a.exerciseId)).size} من 24
           ({new Set(data.attempts.filter((a) => a.exerciseId.startsWith("b1-batch2-schreiben") && a.exerciseId.endsWith("a")).map((a) => a.exerciseId)).size} ودية
           و{new Set(data.attempts.filter((a) => a.exerciseId.startsWith("b1-batch2-schreiben") && a.exerciseId.endsWith("b")).map((a) => a.exerciseId)).size} شبه رسمية).
-          والدفعة الرابعة زادت 12 مهمة جديدة في 6 أزواج (الحي والجيران، العمل والتكوين، الأسرة، السفر، الصحة، المال) بنماذج للحفظ —
+          وزدنا 5 مهام جديدة في مواضيع العطلة والتدريب العملي والسفر وتغيير الدورة والجيران، والدفعة الرابعة زادت 12 مهمة في 6 أزواج (الحي والجيران، العمل والتكوين، الأسرة، السفر، الصحة، المال) بنماذج للحفظ —
           أنجزت {new Set(data.attempts.filter((a) => a.exerciseId.startsWith("b1-batch4-schreiben")).map((a) => a.exerciseId)).size} من 12.
           {!data.personal && " سجّل الدخول باش يتحسب تقدّمك في العدّاد."}
         </p>
@@ -3269,7 +3336,7 @@ function SprechenView({ level, data, setMood, onSaved, goPartner, goCommunity, i
         });
       }
     },
-    onError: () => setError("تعذّر التقييم الآن. عاود المحاولة — نصّك محفوظ هنا."),
+    onError: (e) => setError(e instanceof Error ? `${e.message} نصّك محفوظ هنا.` : "تعذّر التقييم الآن. نصّك محفوظ هنا."),
   });
   if (!card) return null;
   const fb = evaluate.data?.feedback;
@@ -3419,7 +3486,7 @@ function SprechenView({ level, data, setMood, onSaved, goPartner, goCommunity, i
           <h2 className="font-black">وجد شريك Sprechen حقيقي في مجموعة واتساب</h2>
           <p className="font-bold text-[var(--dim)]">تعاون واستفسارات وشركاء محادثة في مستواك {level} — المجموعة قيد الإنشاء وستُفتح قريبًا.</p>
         </div>
-        <WhatsAppButton onOpenCommunity={goCommunity} label="مجموعة أطلس Deutsch على واتساب" />
+        <WhatsAppButton onOpenCommunity={goCommunity} label="مجموعة Atlas Deutsch على واتساب" />
       </section>
       {level === "B2" && data && (
         <p className="mt-4 rounded-2xl bg-[var(--surface2)] px-4 py-3 font-bold">

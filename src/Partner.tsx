@@ -151,17 +151,31 @@ export function PartnerView({ level, data, setMood, onSaved, goSprechen }: {
   const saveErrors = useMutation({ mutationFn: api.saveErrors, onSuccess: onSaved, onError: () => {} });
 
   const speak = (text: string) => {
-    if (!ttsSupported) return;
+    if (!ttsSupported || !text.trim()) return;
     window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = "de-DE";
-    const de = window.speechSynthesis.getVoices().find((v) => v.lang.startsWith("de"));
-    if (de) u.voice = de;
-    u.rate = 0.92;
-    u.onstart = () => setSpeaking(true);
-    u.onend = () => setSpeaking(false);
-    u.onerror = () => setSpeaking(false);
-    window.speechSynthesis.speak(u);
+    let rate = 0.92;
+    try { rate = Math.min(1.1, Math.max(0.7, Number(localStorage.getItem("atlas-speech-rate") ?? "0.92") || 0.92)); } catch { /* ignore */ }
+    const start = () => {
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = "de-DE";
+      const voices = window.speechSynthesis.getVoices();
+      const de = voices.find((v) => v.lang.toLowerCase().startsWith("de-de"))
+        ?? voices.find((v) => v.lang.toLowerCase().startsWith("de"));
+      if (de) u.voice = de;
+      u.rate = rate;
+      u.onstart = () => setSpeaking(true);
+      u.onend = () => setSpeaking(false);
+      u.onerror = () => setSpeaking(false);
+      window.speechSynthesis.speak(u);
+      window.setTimeout(() => { if (window.speechSynthesis.paused) window.speechSynthesis.resume(); }, 250);
+    };
+    if (window.speechSynthesis.getVoices().length > 0) start();
+    else {
+      let started = false;
+      const once = () => { if (!started) { started = true; start(); } };
+      window.speechSynthesis.addEventListener("voiceschanged", once, { once: true });
+      window.setTimeout(once, 700);
+    }
   };
   const stopSpeak = () => { if (ttsSupported) window.speechSynthesis.cancel(); setSpeaking(false); };
 
@@ -253,8 +267,8 @@ export function PartnerView({ level, data, setMood, onSaved, goSprechen }: {
       }
       void vars;
     },
-    onError: () => {
-      setError("الشريك الذكي ما قدرش يرد دابا (مشكل اتصال أو ذكاء اصطناعي). كلامك محفوظ في المحادثة — عاود الإرسال، أو كمّل بسؤال متابعة جاهز ماشي ذكي.");
+    onError: (e) => {
+      setError(e instanceof Error ? `${e.message} كلامك محفوظ في المحادثة — عاود الإرسال، أو كمّل بسؤال متابعة جاهز ماشي ذكي.` : "الشريك الذكي ما قدرش يرد دابا. كلامك محفوظ في المحادثة.");
       setMood("encourage");
     },
   });
@@ -295,7 +309,7 @@ export function PartnerView({ level, data, setMood, onSaved, goSprechen }: {
       stopSpeak();
       onSaved();
     },
-    onError: () => setError("تعذّر تقييم الجلسة الآن. محادثتك ما تزال هنا — عاود المحاولة."),
+    onError: (e) => setError(e instanceof Error ? `${e.message} محادثتك ما تزال هنا.` : "تعذّر تقييم الجلسة الآن. محادثتك ما تزال هنا."),
   });
 
   const finish = () => {

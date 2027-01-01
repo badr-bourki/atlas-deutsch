@@ -1,0 +1,17 @@
+{
+  "name": "Atlas Deutsch — التحضير لامتحان telc B1 وB2",
+  "short_name": "Atlas Deutsch",
+  "description": "تحضير telc B1 وB2 بنظام الامتحان نفسه وبشرح الدارجة المغربية: Lesen، Sprachbausteine، Hören، Schreiben، Sprechen ومحاكاة كاملة.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F3E8D3",
+  "theme_color": "#0B2D4E",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" },
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

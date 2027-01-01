@@ -1,0 +1,383 @@
+// صفحات الحساب: إنشاء حساب، دخول، Google، نسيت كلمة المرور، تأكيد البريد،
+// الملف الشخصي والإعدادات. الزائر يتدرب مجانًا؛ الحساب للحفظ والمزامنة والذكاء.
+import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  CheckCircle2, Eye, EyeOff, KeyRound, LogIn, LogOut, Mail, Settings2,
+  ShieldCheck, Sparkles, UserRound, UserRoundPlus,
+} from "lucide-react";
+import { supabase, supabaseConfigured } from "./supabase";
+
+export type AuthMode = "login" | "signup" | "forgot" | "reset" | "profile";
+
+const inputCls =
+  "w-full rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 font-bold outline-none transition focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/25";
+const primaryCls =
+  "flex w-full items-center justify-center gap-2 rounded-full bg-[var(--accent)] px-5 py-3 font-black text-[var(--on-accent)] shadow transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40";
+const ghostCls =
+  "flex items-center justify-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-5 py-3 font-black transition hover:shadow disabled:opacity-40";
+
+function friendlyError(message: string): string {
+  const m = message.toLowerCase();
+  if (m.includes("invalid login credentials")) return "البريد أو كلمة المرور غير صحيحة. عاود المحاولة أو استعمل «نسيت كلمة المرور».";
+  if (m.includes("email not confirmed")) return "بريدك ما تأكدش بعد. افتح رابط التأكيد في بريدك، أو اطلب رابطًا جديدًا من تحت.";
+  if (m.includes("already registered") || m.includes("already exists")) return "هاد البريد مسجل أصلًا. سجّل الدخول أو استعمل نسيت كلمة المرور.";
+  if (m.includes("password should be")) return "كلمة المرور قصيرة بزاف. اختر 8 أحرف على الأقل.";
+  if (m.includes("rate limit") || m.includes("too many")) return "محاولات كثيرة في وقت قصير. انتظر شوية وعاود.";
+  if (m.includes("provider is not enabled") || m.includes("oauth")) return "تسجيل Google ما مفعّلش بعد في إعدادات الموقع. استعمل البريد وكلمة المرور.";
+  return "وقع مشكل. تأكد من البريد والاتصال وعاود المحاولة.";
+}
+
+function NotConfigured({ onTrain }: { onTrain: () => void }) {
+  return (
+    <section className="mx-auto mt-6 max-w-2xl rounded-[2rem] border border-[var(--border)] bg-[var(--surface)] p-6 shadow-sm sm:p-8">
+      <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--panel)] text-[var(--gold)]">
+        <UserRound size={28} />
+      </span>
+      <h1 className="font-display mt-4 text-3xl font-black">الحسابات قيد التفعيل</h1>
+      <p className="mt-2 leading-relaxed text-[var(--dim)]">
+        تقدر تتدرب الآن كزائر في كل التمارين والمحاكاة بلا تسجيل. إنشاء الحساب وحفظ
+        التقدم ودفتر الأخطاء والمزامنة وميزات الذكاء غادي يتفتحو ملي يكمل صاحب الموقع
+        ربط قاعدة البيانات — بلا ما نطلبو منك أي معلومة دابا.
+      </p>
+      <button onClick={onTrain} className={`${primaryCls} mt-5 sm:w-auto`}>
+        ابدأ التدرب كزائر
+      </button>
+    </section>
+  );
+}
+
+export function AuthPage({ initialMode, onTrain, onProfile }: {
+  initialMode: AuthMode;
+  onTrain: () => void;
+  onProfile: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const [mode, setMode] = useState<AuthMode>(initialMode === "profile" ? "login" : initialMode);
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const [ok, setOk] = useState(false);
+  const [needsConfirm, setNeedsConfirm] = useState(false);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("confirmed") === "1") {
+      setOk(true);
+      setMsg("تأكد بريدك بنجاح. سجّل الدخول دابا باش يتحفظ تقدمك.");
+    }
+    if (window.location.hash.includes("type=recovery")) setMode("reset");
+  }, []);
+
+  if (!supabaseConfigured || !supabase) return <NotConfigured onTrain={onTrain} />;
+  const sb = supabase;
+  const origin = window.location.origin;
+
+  const finish = (message: string) => {
+    setOk(true); setMsg(message); setBusy(false);
+    queryClient.invalidateQueries({ queryKey: ["state"] });
+  };
+  const fail = (error: { message: string }) => {
+    setOk(false); setMsg(friendlyError(error.message)); setBusy(false);
+    if (error.message.toLowerCase().includes("email not confirmed")) setNeedsConfirm(true);
+  };
+
+  const google = async () => {
+    setBusy(true); setMsg("");
+    const { error } = await sb.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: `${origin}/?view=profile` },
+    });
+    if (error) fail(error);
+  };
+
+  const submit = async () => {
+    setMsg(""); setOk(false);
+    if (mode !== "reset" && !email.trim()) { setMsg("اكتب بريدك الإلكتروني أولًا."); return; }
+    if ((mode === "login" || mode === "signup" || mode === "reset") && password.length < 8) {
+      setMsg("كلمة المرور خاصها تكون 8 أحرف على الأقل."); return;
+    }
+    setBusy(true);
+    if (mode === "signup") {
+      const { data, error } = await sb.auth.signUp({
+        email: email.trim(), password,
+        options: {
+          emailRedirectTo: `${origin}/?view=auth&confirmed=1`,
+          data: { full_name: name.trim() || undefined },
+        },
+      });
+      if (error) return fail(error);
+      if (data.session) { finish("مرحبًا بيك في Atlas Deutsch! حسابك جاهز وتقدمك غادي يتحفظ."); onProfile(); }
+      else { setNeedsConfirm(true); finish("صيفطنا ليك رابط تأكيد في بريدك. افتحه وارجع سجّل الدخول."); }
+    } else if (mode === "login") {
+      const { error } = await sb.auth.signInWithPassword({ email: email.trim(), password });
+      if (error) return fail(error);
+      finish("مرحبًا بعودتك! تقدمك ودفتر أخطائك محفوظين في حسابك.");
+      onProfile();
+    } else if (mode === "forgot") {
+      const { error } = await sb.auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: `${origin}/?view=reset`,
+      });
+      if (error) return fail(error);
+      finish("إلا كان هاد البريد مسجلًا، غادي يوصلك رابط لتعيين كلمة مرور جديدة.");
+    } else if (mode === "reset") {
+      const { error } = await sb.auth.updateUser({ password });
+      if (error) return fail(error);
+      finish("تبدلت كلمة المرور بنجاح. راك مسجل الدخول دابا.");
+      onProfile();
+    }
+  };
+
+  const magic = async () => {
+    if (!email.trim()) { setMsg("اكتب بريدك الإلكتروني أولًا."); return; }
+    setBusy(true); setMsg("");
+    const { error } = await sb.auth.signInWithOtp({
+      email: email.trim(),
+      options: { emailRedirectTo: `${origin}/?view=profile` },
+    });
+    if (error) return fail(error);
+    finish("صيفطنا ليك رابط دخول في بريدك — افتحه وغادي ترجع مسجلًا هنا.");
+  };
+
+  const resend = async () => {
+    if (!email.trim()) { setMsg("اكتب بريدك الإلكتروني أولًا."); return; }
+    setBusy(true); setMsg("");
+    const { error } = await sb.auth.resend({
+      type: "signup", email: email.trim(),
+      options: { emailRedirectTo: `${origin}/?view=auth&confirmed=1` },
+    });
+    if (error) return fail(error);
+    finish("عاودنا صيفطنا رابط تأكيد البريد. شوف حتى مجلد الرسائل غير المرغوبة.");
+  };
+
+  const titles: Record<AuthMode, [string, string]> = {
+    login: ["تسجيل الدخول", "ارجع لتقدمك ودفتر أخطائك وميزات الذكاء."],
+    signup: ["إنشاء حساب", "التدرب مجاني للزائر. الحساب لحفظ التقدم والمزامنة والذكاء."],
+    forgot: ["نسيت كلمة المرور؟", "اكتب بريدك ونصيفطو ليك رابط تعيين كلمة مرور جديدة."],
+    reset: ["كلمة مرور جديدة", "اختر كلمة مرور جديدة لحسابك."],
+    profile: ["تسجيل الدخول", "ارجع لتقدمك ودفتر أخطائك وميزات الذكاء."],
+  };
+  const [title, subtitle] = titles[mode] ?? titles.login;
+
+  return (
+    <section className="mx-auto mt-6 max-w-2xl overflow-hidden rounded-[2rem] border border-[var(--border)] bg-[var(--surface)] shadow-sm">
+      <div className="zellige bg-[var(--panel)] p-6 text-[var(--panel-text)] sm:p-8">
+        <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/10 text-[var(--gold)]">
+          {mode === "signup" ? <UserRoundPlus size={28} /> : mode === "forgot" || mode === "reset" ? <KeyRound size={28} /> : <LogIn size={28} />}
+        </span>
+        <h1 className="font-display mt-4 text-3xl font-black">{title}</h1>
+        <p className="mt-1 font-bold opacity-90">{subtitle}</p>
+      </div>
+
+      <div className="p-6 sm:p-8">
+        {(mode === "login" || mode === "signup") && (
+          <>
+            <button disabled={busy} onClick={google} className={`${ghostCls} w-full`}>
+              <span className="font-brand text-lg font-black" dir="ltr">G</span> المتابعة بـ Google بضغطة زر
+            </button>
+            <div className="my-5 flex items-center gap-3 text-sm font-black text-[var(--dim)]">
+              <span className="h-px flex-1 bg-[var(--border)]" /> أو بالبريد <span className="h-px flex-1 bg-[var(--border)]" />
+            </div>
+          </>
+        )}
+
+        <div className="space-y-3">
+          {mode === "signup" && (
+            <div>
+              <label htmlFor="auth-name" className="mb-1 block font-black">الاسم (اختياري)</label>
+              <input id="auth-name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)}
+                placeholder="اسمك" className={inputCls} />
+            </div>
+          )}
+          {mode !== "reset" && (
+            <div>
+              <label htmlFor="auth-email-page" className="mb-1 block font-black">البريد الإلكتروني</label>
+              <input id="auth-email-page" type="email" dir="ltr" autoComplete="email" value={email}
+                onChange={(e) => setEmail(e.target.value)} placeholder="name@email.com" className={`${inputCls} text-left`} />
+            </div>
+          )}
+          {mode !== "forgot" && (
+            <div>
+              <label htmlFor="auth-password" className="mb-1 block font-black">
+                {mode === "reset" ? "كلمة المرور الجديدة" : "كلمة المرور"}
+              </label>
+              <div className="relative">
+                <input id="auth-password" type={showPassword ? "text" : "password"} dir="ltr"
+                  autoComplete={mode === "login" ? "current-password" : "new-password"}
+                  value={password} onChange={(e) => setPassword(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Enter") void submit(); }}
+                  placeholder="••••••••" className={`${inputCls} pe-12 text-left`} />
+                <button type="button" onClick={() => setShowPassword((v) => !v)}
+                  aria-label={showPassword ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}
+                  className="absolute inset-y-0 end-2 flex w-10 items-center justify-center text-[var(--dim)]">
+                  {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
+                </button>
+              </div>
+              <p className="mt-1 text-sm font-bold text-[var(--dim)]">8 أحرف على الأقل. ما تشاركها مع حتى واحد.</p>
+            </div>
+          )}
+        </div>
+
+        {msg && (
+          <p role="status" className={`mt-4 flex items-start gap-2 rounded-2xl p-3 font-bold leading-relaxed ${ok ? "bg-[var(--accent)]/12 text-[var(--accent)]" : "bg-[var(--terra)]/12 text-[var(--terra)]"}`}>
+            {ok && <CheckCircle2 size={20} className="mt-0.5 shrink-0" />} {msg}
+          </p>
+        )}
+
+        <button disabled={busy} onClick={submit} className={`${primaryCls} mt-5`}>
+          {busy ? "كنجهّزو…" : mode === "signup" ? "إنشاء الحساب" : mode === "forgot" ? "صيفط رابط الاستعادة" : mode === "reset" ? "حفظ كلمة المرور الجديدة" : "تسجيل الدخول"}
+        </button>
+
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-sm font-black">
+          {mode === "login" && <>
+            <button onClick={() => { setMode("signup"); setMsg(""); }} className="text-[var(--accent)] hover:underline">ما عندكش حساب؟ أنشئ واحدًا</button>
+            <button onClick={() => { setMode("forgot"); setMsg(""); }} className="text-[var(--terra)] hover:underline">نسيت كلمة المرور؟</button>
+            <button disabled={busy} onClick={magic} className="flex items-center gap-1 hover:underline"><Mail size={15} /> رابط دخول بالبريد</button>
+          </>}
+          {mode === "signup" && <button onClick={() => { setMode("login"); setMsg(""); }} className="text-[var(--accent)] hover:underline">عندك حساب؟ سجّل الدخول</button>}
+          {(mode === "forgot" || mode === "reset") && <button onClick={() => { setMode("login"); setMsg(""); }} className="text-[var(--accent)] hover:underline">الرجوع لتسجيل الدخول</button>}
+          {needsConfirm && <button disabled={busy} onClick={resend} className="text-[var(--terra)] hover:underline">عاود إرسال تأكيد البريد</button>}
+        </div>
+
+        <div className="mt-6 grid gap-2 rounded-3xl bg-[var(--surface2)] p-4 text-sm font-bold leading-relaxed sm:grid-cols-3">
+          <p className="flex gap-2"><ShieldCheck size={18} className="shrink-0 text-[var(--accent)]" /> بياناتك خاصة بيك وحدك.</p>
+          <p className="flex gap-2"><Sparkles size={18} className="shrink-0 text-[var(--terra)]" /> الذكاء للمسجلين: تصحيح وتقييم ومساعدة.</p>
+          <button onClick={onTrain} className="text-start text-[var(--accent)] hover:underline">أو واصل كزائر بلا تسجيل ←</button>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function ProfilePage({ onTrain, onAuth }: { onTrain: () => void; onAuth: () => void }) {
+  const queryClient = useQueryClient();
+  const [email, setEmail] = useState<string | null>(null);
+  const [userId, setUserId] = useState<string | null>(null);
+  const [displayName, setDisplayName] = useState("");
+  const [targetLevel, setTargetLevel] = useState<"B1" | "B2">("B1");
+  const [dailyMinutes, setDailyMinutes] = useState(30);
+  const [speechRate, setSpeechRate] = useState(() => {
+    try { return Number(localStorage.getItem("atlas-speech-rate") ?? "0.92") || 0.92; } catch { return 0.92; }
+  });
+  const [newPassword, setNewPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    if (!supabase) { setLoaded(true); return; }
+    const sb = supabase;
+    sb.auth.getSession().then(async ({ data }) => {
+      const user = data.session?.user;
+      setEmail(user?.email ?? null);
+      setUserId(user?.id ?? null);
+      if (user) {
+        const { data: profile } = await sb.from("profiles")
+          .select("display_name,target_level,daily_minutes").eq("id", user.id).maybeSingle();
+        setDisplayName(String(profile?.display_name ?? user.user_metadata?.full_name ?? ""));
+        if (profile?.target_level === "B2") setTargetLevel("B2");
+        if (profile?.daily_minutes) setDailyMinutes(Number(profile.daily_minutes));
+      }
+      setLoaded(true);
+    });
+  }, []);
+
+  if (!supabaseConfigured || !supabase) return <NotConfigured onTrain={onTrain} />;
+  if (!loaded) return <p className="py-16 text-center font-bold">كنجهّزو ملفك…</p>;
+  if (!email || !userId) {
+    return (
+      <section className="mx-auto mt-6 max-w-2xl rounded-[2rem] border border-[var(--border)] bg-[var(--surface)] p-6 text-center shadow-sm sm:p-8">
+        <UserRound size={42} className="mx-auto text-[var(--terra)]" />
+        <h1 className="font-display mt-3 text-3xl font-black">سجّل الدخول أولًا</h1>
+        <p className="mt-2 font-bold text-[var(--dim)]">الملف الشخصي والإعدادات خاصين بالمسجلين. التدرب كزائر باقي مجانيًا.</p>
+        <button onClick={onAuth} className={`${primaryCls} mx-auto mt-5 sm:w-auto`}>تسجيل الدخول أو إنشاء حساب</button>
+      </section>
+    );
+  }
+  const sb = supabase;
+
+  const save = async () => {
+    setBusy(true); setMsg("");
+    try { localStorage.setItem("atlas-speech-rate", String(speechRate)); } catch { /* ignore */ }
+    const { error } = await sb.from("profiles").upsert({
+      id: userId, email, display_name: displayName.trim() || null,
+      target_level: targetLevel, daily_minutes: dailyMinutes,
+      updated_at: new Date().toISOString(),
+    });
+    setBusy(false);
+    setMsg(error ? "تعذّر حفظ الإعدادات في السحابة. تأكد أن مخطط قاعدة البيانات محدّث." : "تحفظات إعداداتك. بالتوفيق في التدرب!");
+    queryClient.invalidateQueries({ queryKey: ["state"] });
+  };
+
+  const changePassword = async () => {
+    if (newPassword.length < 8) { setMsg("كلمة المرور الجديدة خاصها تكون 8 أحرف على الأقل."); return; }
+    setBusy(true); setMsg("");
+    const { error } = await sb.auth.updateUser({ password: newPassword });
+    setBusy(false); setNewPassword("");
+    setMsg(error ? friendlyError(error.message) : "تبدلت كلمة المرور بنجاح.");
+  };
+
+  return (
+    <section className="mx-auto mt-6 max-w-3xl overflow-hidden rounded-[2rem] border border-[var(--border)] bg-[var(--surface)] shadow-sm">
+      <div className="zellige bg-[var(--panel)] p-6 text-[var(--panel-text)] sm:p-8">
+        <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/10 text-[var(--gold)]">
+          <Settings2 size={28} />
+        </span>
+        <h1 className="font-display mt-4 text-3xl font-black">ملفي وإعداداتي</h1>
+        <p className="mt-1 font-bold opacity-90">مسجل بـ <span dir="ltr">{email}</span> — تقدمك وأخطاؤك محفوظين في حسابك.</p>
+      </div>
+      <div className="space-y-5 p-6 sm:p-8">
+        <div>
+          <label htmlFor="profile-name" className="mb-1 block font-black">الاسم المعروض</label>
+          <input id="profile-name" value={displayName} onChange={(e) => setDisplayName(e.target.value)} className={inputCls} placeholder="اسمك" />
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label htmlFor="profile-level" className="mb-1 block font-black">المستوى الهدف</label>
+            <select id="profile-level" value={targetLevel} onChange={(e) => setTargetLevel(e.target.value as "B1" | "B2")} className={inputCls}>
+              <option value="B1">telc B1</option>
+              <option value="B2">telc B2</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="profile-minutes" className="mb-1 block font-black">هدف التدرب اليومي (دقائق)</label>
+            <input id="profile-minutes" type="number" min={5} max={600} step={5} value={dailyMinutes}
+              onChange={(e) => setDailyMinutes(Math.min(600, Math.max(5, Number(e.target.value) || 30)))} className={inputCls} />
+          </div>
+        </div>
+        <div>
+          <label htmlFor="profile-rate" className="mb-1 block font-black">سرعة صوت Hören: <span dir="ltr">{speechRate.toFixed(2)}×</span></label>
+          <input id="profile-rate" type="range" min={0.7} max={1.1} step={0.01} value={speechRate}
+            onChange={(e) => setSpeechRate(Number(e.target.value))} className="w-full accent-[var(--accent)]" />
+          <p className="text-sm font-bold text-[var(--dim)]">هذه السرعة تتحفظ في هاد الجهاز وتستعمل في تمارين الاستماع.</p>
+        </div>
+        {msg && <p role="status" className="rounded-2xl bg-[var(--surface2)] p-3 font-bold leading-relaxed">{msg}</p>}
+        <button disabled={busy} onClick={save} className={`${primaryCls} sm:w-auto`}>{busy ? "كنحفظو…" : "حفظ الإعدادات"}</button>
+
+        <div className="border-t border-[var(--border)] pt-5">
+          <h2 className="font-black">تغيير كلمة المرور</h2>
+          <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+            <input type="password" dir="ltr" autoComplete="new-password" value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)} placeholder="كلمة مرور جديدة"
+              aria-label="كلمة المرور الجديدة" className={`${inputCls} text-left`} />
+            <button disabled={busy} onClick={changePassword} className={`${ghostCls} shrink-0`}>تغيير</button>
+          </div>
+          <p className="mt-2 text-sm font-bold text-[var(--dim)]">
+            إلا دخلتي بـ Google فقط، تقدر تعيّن كلمة مرور هنا وتستعملها مع بريدك أيضًا.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap gap-2 border-t border-[var(--border)] pt-5">
+          <button onClick={onTrain} className={ghostCls}>واصل التدرب</button>
+          <button onClick={async () => { await sb.auth.signOut(); queryClient.invalidateQueries({ queryKey: ["state"] }); onAuth(); }}
+            className="flex items-center gap-2 rounded-full border border-[var(--terra)] px-5 py-3 font-black text-[var(--terra)]">
+            <LogOut size={17} /> تسجيل الخروج
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}

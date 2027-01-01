@@ -10,6 +10,7 @@ import { BATCH3_B1 } from "./batch-b1-3";
 import { BATCH4_B1, BATCH4_B1_WRITING, BATCH4_B1_SPEAKING } from "./batch-b1-4";
 import { BATCH5_B1 } from "./batch-b1-5";
 import { EXTRA_SPEAKING_B1, EXTRA_SPEAKING_B2 } from "./sprechen-extra";
+import { EXTRA_WRITING_B1 } from "./schreiben-extra";
 export { MEMO_PACKS_B1, type MemoPack } from "./batch-b1-4";
 export type Level = "B1" | "B2";
 export type Section = "Lesen" | "Sprachbausteine" | "Hören" | "Schreiben" | "Sprechen";
@@ -556,6 +557,9 @@ WRITING_TASKS.push(...BATCH4_B1_WRITING);
 WRITING_TASKS.push(...BATCH3_WRITING);
 // الدفعة الخامسة: 6 مهام Anfrage إضافية (المصادر شكاوى فقط)
 WRITING_TASKS.push(...BATCH5_WRITING);
+
+// مهام Schreiben إضافية بصياغة مهمة ونقاط وعبارات ونماذج من Atlas Deutsch
+WRITING_TASKS.push(...EXTRA_WRITING_B1);
 
 export const SPEAKING_CARDS: SpeakingCard[] = [
   {

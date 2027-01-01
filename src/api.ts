@@ -66,11 +66,20 @@ const emptyState = (userEmail: string | null = null): State => ({
 });
 
 async function callAi<T>(kind: string, payload: unknown): Promise<T> {
+  // نموذج الموقع: التدرب مجاني للزائر، والذكاء للمسجلين فقط.
+  if (!supabaseConfigured || !supabase) {
+    throw new Error("ميزات الذكاء ما مفعّلاش بعد في هاد النسخة: خاص صاحب الموقع يكمل ربط الحسابات والذكاء. التدرب العادي والمحاكاة خدامين كزائر.");
+  }
+  const { data: sessionData } = await supabase.auth.getSession();
+  const token = sessionData.session?.access_token;
+  if (!token) {
+    throw new Error("سجّل الدخول أو أنشئ حسابًا باش تستعمل الذكاء: تصحيح Schreiben وتقييم Sprechen ومساعد أطلس وياسمين. التدرب العادي باقي مجانيًا كزائر.");
+  }
   let res: Response;
   try {
     res = await fetch("/api/ai", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
       body: JSON.stringify({ kind, payload }),
     });
   } catch {
