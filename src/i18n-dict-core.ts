@@ -7,6 +7,16 @@
  */
 export const AR_DE_DICT: Readonly<Record<string, string>> = {
   "مساحة Sprechen مع صديق": "Sprechen-Space mit einem Partner",
+  "المساحة": "Space",
+  "مساحة Sprechen": "Sprechen-Space",
+  "مكالمة صوتية مع طالب آخر: نفس البطاقة ومؤقّت واحد وتبادل أدوار": "Audioanruf mit einem anderen Schüler: dieselbe Karte, ein Timer, abwechselnd sprechen",
+  "جديد · تدرب مع طالب حقيقي": "Neu · Übe mit einem echten Schüler",
+  "مساحة Sprechen مع صديق — تكلّما بحال يوم الامتحان": "Sprechen-Space mit einem Partner – sprecht wie am Prüfungstag",
+  "أنشئ مساحة وابعث رابط الدعوة لصديقك، وادخلا مكالمة صوتية (وفيديو اختياري) بنفس بطاقة Sprechen ومؤقّت واحد وتبادل أدوار متزامن. للطالبين المسجّلين، ولا تُسجَّل المكالمة أبدًا.": "Erstelle einen Space, sende deinem Partner den Einladungslink und startet einen Audioanruf (Video optional) mit derselben Sprechen-Karte, einem Timer und synchronem Sprecherwechsel. Für zwei angemeldete Schüler; das Gespräch wird nie aufgezeichnet.",
+  "1. أنشئ المساحة": "1. Space erstellen",
+  "2. ابعث رابط الدعوة": "2. Einladungslink senden",
+  "3. تكلّما بالتناوب": "3. Abwechselnd sprechen",
+  "افتح مساحة Sprechen": "Sprechen-Space öffnen",
   "عنابي الأطلس": "Atlas-Bordeaux",
   "عاجي وأحمر عنابي فاخر، بطاقات غير متماثلة": "Elfenbein und edles Bordeauxrot, asymmetrische Karten",
   "القراءة": "Lesen",

@@ -947,3 +947,29 @@ html[data-design="peak"] section[class*="rounded-t-[2rem]"] {
     transform: none;
   }
 }
+
+/* الداشبورد ومساحة Sprechen في مظهر عنابي الأطلس: نفس البنية، هوية عنابية */
+html[data-design="peak"] .dash-space {
+  background: linear-gradient(125deg, #38060f 0%, #8e1224 58%, #a31621 100%) !important;
+}
+html[data-design="peak"] .dash-space button[class*="bg-white"] { color: #38060f !important; }
+html[data-design="peak"] .dash-skill { border-radius: 26px 8px 26px 8px; }
+html[data-design="peak"] .dash-skill-top { border-radius: 0; }
+html[data-design="peak"] .dash li:nth-child(1) .dash-skill-top { background: linear-gradient(135deg,#5c0a18,#8e1224) !important; }
+html[data-design="peak"] .dash li:nth-child(2) .dash-skill-top { background: linear-gradient(135deg,#7a1020,#a31621) !important; }
+html[data-design="peak"] .dash li:nth-child(3) .dash-skill-top { background: linear-gradient(135deg,#6e2434,#9c3a4c) !important; }
+html[data-design="peak"] .dash li:nth-child(4) .dash-skill-top { background: linear-gradient(135deg,#4a1626,#7a3542) !important; }
+html[data-design="peak"] .dash li:nth-child(5) .dash-skill-top { background: linear-gradient(135deg,#64101f,#c24a63) !important; }
+html[data-design="peak"] .dash-head-icon {
+  border-radius: 16px 5px 16px 5px;
+  box-shadow: 3px 3px 0 var(--peak-shadow-soft);
+}
+html[data-design="peak"] .dash-plan { border-radius: 24px 8px 24px 8px; }
+@media (max-width: 640px) {
+  html[data-design="peak"] .nav-glass .brand-lockup .font-brand {
+    font-size: 13px !important;
+    letter-spacing: 0.01em;
+  }
+  html[data-design="peak"] .nav-glass .brand-lockup svg { width: 32px; height: 32px; }
+  html[data-design="peak"] .nav-glass { box-shadow: 4px 4px 0 var(--peak-shadow-soft); }
+}

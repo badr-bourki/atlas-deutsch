@@ -2,8 +2,8 @@ import { useMemo, useState } from "react";
 import {
   BookOpen, Brain, CalendarCheck, CalendarClock, Check, ChevronLeft, ChevronRight,
   Dumbbell, FileText, Flame, Headphones, History, LayoutDashboard, Library,
-  MessagesSquare, NotebookPen, PenLine, Play, Puzzle, Sparkles, Stethoscope,
-  Target, Timer, TrendingUp, UserRoundPlus, Users,
+  Link2, MessagesSquare, Mic, NotebookPen, PenLine, Play, Puzzle, Sparkles, Stethoscope,
+  Target, Timer, TrendingUp, UserRound, UserRoundPlus, Users, Video, Award, ListChecks,
 } from "lucide-react";
 import type { Attempt, State } from "./api";
 import {
@@ -30,6 +30,13 @@ const SECTION_ICON: Record<Section, Icon> = {
 const SECTION_COLOR: Record<Section, string> = {
   Lesen: "#0B2D4E", Sprachbausteine: "#B44A2E", Hören: "#146B7A",
   Schreiben: "#96690F", Sprechen: "#0E7A5E",
+};
+const SECTION_GRAD: Record<Section, string> = {
+  Lesen: "linear-gradient(135deg,#0B2D4E,#1d5a8a)",
+  Sprachbausteine: "linear-gradient(135deg,#B44A2E,#d97a4e)",
+  Hören: "linear-gradient(135deg,#146B7A,#2a9db3)",
+  Schreiben: "linear-gradient(135deg,#96690F,#c79a2e)",
+  Sprechen: "linear-gradient(135deg,#0E7A5E,#1fae86)",
 };
 const SECTION_SUB: Record<Lang, Record<Section, string>> = {
   ar: {
@@ -124,6 +131,20 @@ const AR = {
   teil: "Teil", minutes: "دقيقة", questions: "سؤالًا",
   startLevelLabel: "ابدأ",
   markDone: "علّم كمُنجز",
+  spaceEyebrow: "جديد · تدرب مع طالب حقيقي",
+  spaceTitle: "مساحة Sprechen مع صديق",
+  spaceText: "مكالمة صوتية (وفيديو اختياري) مع طالب آخر: نفس بطاقة Sprechen، مؤقّت واحد، وتبادل أدوار — بحال الامتحان الشفهي تمامًا. أنشئ مساحة وابعث رابط الدعوة لصديقك.",
+  spaceStep1: "أنشئ المساحة",
+  spaceStep2: "ابعث رابط الدعوة",
+  spaceStep3: "تكلّما بالتناوب",
+  spaceNote: "للطالبين المسجّلين، ولا تُسجَّل المكالمة أبدًا.",
+  spaceCta: "افتح مساحة Sprechen",
+  goalTitle: "هدفك في telc",
+  goalSub: "خطا نجاح منفصلان: لا يعوّض أحدهما الآخر.",
+  bestDay: "أحسن يوم هذا الأسبوع",
+  planAllDone: "أنجزت خطة اليوم كاملة — أحسنت!",
+  weakestBadge: "أولوية اليوم",
+  startHere: "ابدأ من هنا",
   points: "نقطة",
 };
 
@@ -208,6 +229,20 @@ const DE: typeof AR = {
   teil: "Teil", minutes: "Min.", questions: "Fragen",
   startLevelLabel: "Starten",
   markDone: "Als erledigt markieren",
+  spaceEyebrow: "Neu · Übe mit einem echten Schüler",
+  spaceTitle: "Sprechen-Space mit einem Partner",
+  spaceText: "Ein Audioanruf (Video optional) mit einem anderen Schüler: dieselbe Sprechen-Karte, ein Timer und abwechselnd sprechen – genau wie in der mündlichen Prüfung. Erstelle einen Space und sende deinem Partner den Einladungslink.",
+  spaceStep1: "Space erstellen",
+  spaceStep2: "Einladungslink senden",
+  spaceStep3: "Abwechselnd sprechen",
+  spaceNote: "Für zwei angemeldete Schüler. Das Gespräch wird nie aufgezeichnet.",
+  spaceCta: "Sprechen-Space öffnen",
+  goalTitle: "Dein telc-Ziel",
+  goalSub: "Zwei getrennte Bestehensgrenzen: Eine gleicht die andere nicht aus.",
+  bestDay: "Bester Tag in dieser Woche",
+  planAllDone: "Tagesplan komplett erledigt – gut gemacht!",
+  weakestBadge: "Priorität heute",
+  startHere: "Hier starten",
   points: "Punkte",
 };
 
@@ -555,6 +590,7 @@ export function DashboardView({ level, data, go, openExercise, startLevel, lang 
   ];
 
   const quickLinks: { view: string; label: string; desc: string; icon: Icon }[] = lang === "de" ? [
+    { view: "space", label: "Sprechen-Space mit einem Partner", desc: "Audioanruf mit einem anderen Schüler", icon: Video },
     { view: "level", label: `${level}-Material`, desc: "Die fünf Teile mit Zählern", icon: LayoutDashboard },
     { view: "train", label: "Aufgabenpool", desc: "Lesen, Sprachbausteine, Hören", icon: Dumbbell },
     { view: "mock", label: "Prüfungssimulation", desc: "300 Punkte, echte Zeitlimits", icon: Timer },
@@ -568,6 +604,7 @@ export function DashboardView({ level, data, go, openExercise, startLevel, lang 
     { view: "pdfs", label: "PDF-Bibliothek", desc: "Deine Prüfungsdateien an einem Ort", icon: FileText },
     { view: "community", label: "Community & WhatsApp", desc: "Austausch und Sprechpartner", icon: Users },
   ] : [
+    { view: "space", label: "مساحة Sprechen مع صديق", desc: "مكالمة صوتية مع طالب آخر بنفس البطاقة", icon: Video },
     { view: "level", label: `مواد ${level} مرتبة`, desc: "الأقسام الخمسة بأجزائها وعدّاداتها", icon: LayoutDashboard },
     { view: "train", label: "بنك التمارين", desc: "Lesen وSprachbausteine وHören", icon: Dumbbell },
     { view: "mock", label: "محاكاة الامتحان الكامل", desc: "300 نقطة بمؤقّتات حقيقية", icon: Timer },
@@ -582,11 +619,59 @@ export function DashboardView({ level, data, go, openExercise, startLevel, lang 
     { view: "community", label: "المجتمع وواتساب", desc: "تعاون وشركاء Sprechen", icon: Users },
   ];
 
+  /* ---------- visual building blocks ---------- */
+  const Ring = ({ value, max, color, size = 112, stroke = 10, center, sub, track = "var(--surface2)" }: {
+    value: number; max: number; color: string; size?: number; stroke?: number;
+    center: string; sub?: string; track?: string;
+  }) => {
+    const r = 50; const c = 2 * Math.PI * r;
+    const frac = max ? Math.min(1, Math.max(0, value / max)) : 0;
+    return (
+      <div className="relative shrink-0" style={{ width: size, height: size }} role="img"
+        aria-label={`${center}${sub ? ` ${sub}` : ""}`}>
+        <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90" aria-hidden="true">
+          <circle cx="60" cy="60" r={r} fill="none" strokeWidth={stroke} stroke={track} />
+          <circle cx="60" cy="60" r={r} fill="none" strokeWidth={stroke} strokeLinecap="round"
+            stroke={color} strokeDasharray={c} strokeDashoffset={c - frac * c}
+            className="transition-all duration-700" />
+        </svg>
+        <div className="absolute inset-0 flex flex-col items-center justify-center px-2 text-center">
+          <span className="font-display font-black leading-none" dir="ltr"
+            style={{ fontSize: size >= 120 ? 30 : size >= 90 ? 22 : 17 }}>{center}</span>
+          {sub && <span dir="ltr" className="mt-1 max-w-full text-[11px] font-black leading-tight opacity-80">{sub}</span>}
+        </div>
+      </div>
+    );
+  };
+  const Head = ({ icon: HIcon, title, sub, badge }: {
+    icon: Icon; title: string; sub?: string; badge?: string;
+  }) => (
+    <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
+      <div className="flex min-w-0 items-start gap-3">
+        <span className="dash-head-icon flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--panel)] text-[var(--gold)] shadow">
+          <HIcon size={22} />
+        </span>
+        <div className="min-w-0">
+          <h2 className="font-display break-words text-xl font-black leading-snug sm:text-2xl">{title}</h2>
+          {sub && <p className="mt-0.5 max-w-2xl text-sm font-bold leading-relaxed text-[var(--dim)]">{sub}</p>}
+        </div>
+      </div>
+      {badge && (
+        <span className="shrink-0 rounded-full bg-[var(--surface2)] px-3.5 py-2 text-sm font-black">{badge}</span>
+      )}
+    </div>
+  );
+  const planColors = ["#B44A2E", "#8a2f4b", "#0B6B52"];
+  const planDoneCount = planItems.filter((i) => planChecked.includes(i.id)).length;
+  const bestWeekDay = Math.max(0, ...week.map((d) => d.count));
+
   return (
-    <div dir={lang === "de" ? "ltr" : "rtl"} lang={lang} className="pop-in min-w-0 pt-4">
-      {/* ---------- welcome / level / goal / overall ring ---------- */}
-      <section className="peak-readiness zellige overflow-hidden rounded-[2rem] bg-[var(--panel)] p-5 text-[var(--panel-text)] shadow-xl sm:p-7">
-        <div className="grid min-w-0 items-center gap-6 lg:grid-cols-[minmax(0,1fr)_auto]">
+    <div dir={lang === "de" ? "ltr" : "rtl"} lang={lang} className="pop-in dash min-w-0 pt-4">
+      {/* ---------- hero: greeting, overall ring, stat tiles ---------- */}
+      <section className="peak-readiness dash-hero zellige relative overflow-hidden rounded-[2rem] bg-[var(--panel)] p-5 text-[var(--panel-text)] shadow-xl sm:p-7">
+        <div aria-hidden="true" className="pointer-events-none absolute -end-16 -top-20 h-64 w-64 rounded-full bg-[var(--gold)] opacity-15 blur-2xl" />
+        <div aria-hidden="true" className="pointer-events-none absolute -bottom-24 start-1/3 h-56 w-56 rounded-full bg-[var(--terra-btn)] opacity-25 blur-3xl" />
+        <div className="relative grid min-w-0 items-center gap-6 lg:grid-cols-[minmax(0,1fr)_auto]">
           <div className="min-w-0">
             <p className="inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-black text-[var(--gold)]">
               <LayoutDashboard size={14} /> {t.dashboard} · telc Deutsch {level}
@@ -599,17 +684,17 @@ export function DashboardView({ level, data, go, openExercise, startLevel, lang 
             <p className="mt-2 max-w-2xl font-bold leading-relaxed opacity-95">
               {attempts.length ? t.welcomeStarted : t.welcomeNew}
             </p>
-            <p className="mt-3 flex max-w-2xl items-start gap-2 rounded-2xl bg-white/10 p-3 font-black leading-relaxed">
-              <Target size={20} className="mt-0.5 shrink-0 text-[var(--gold)]" />
-              <span className="min-w-0">{t.goal}</span>
-            </p>
-            <div className="mt-4 flex flex-wrap items-center gap-2">
-              <span className="rounded-full bg-[var(--gold)] px-4 py-2 text-sm font-black text-[#1e2a22]">
+            <div className="mt-5 flex flex-wrap items-center gap-2">
+              <span className="rounded-full bg-[var(--gold)] px-4 py-2.5 text-sm font-black text-[#1e2a22]">
                 {t.currentLevel}: {level}
               </span>
               <button onClick={() => runTarget(continueTarget)}
                 className="flex items-center gap-1.5 rounded-full bg-[var(--terra-btn)] px-5 py-2.5 font-black text-white shadow transition hover:brightness-110">
                 <Play size={17} /> {t.continueTitle} <Forward size={16} />
+              </button>
+              <button onClick={() => go("space")}
+                className="flex items-center gap-1.5 rounded-full bg-[#0E7A5E] px-5 py-2.5 font-black text-white shadow transition hover:brightness-110">
+                <Video size={17} /> {t.spaceTitle}
               </button>
               <button onClick={() => go("level")}
                 className="rounded-full border border-white/40 px-5 py-2.5 font-black transition hover:bg-white/10">
@@ -627,37 +712,25 @@ export function DashboardView({ level, data, go, openExercise, startLevel, lang 
             )}
           </div>
 
-          <div className="flex min-w-0 flex-wrap items-center justify-center gap-4 rounded-3xl bg-white/10 p-4 sm:p-5">
-            <div className="relative h-[132px] w-[132px] shrink-0" role="img"
-              aria-label={`${t.overall}: ${pct(completionPct)} (${doneItems}/${totalItems})`}>
-              <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90" aria-hidden="true">
-                <circle cx="60" cy="60" r={ringR} fill="none" strokeWidth="10"
-                  stroke="rgba(255,255,255,0.18)" />
-                <circle cx="60" cy="60" r={ringR} fill="none" strokeWidth="10" strokeLinecap="round"
-                  stroke="var(--gold)" strokeDasharray={ringC}
-                  strokeDashoffset={ringC - (Math.min(100, completionPct) / 100) * ringC}
-                  className="transition-all duration-500" />
-              </svg>
-              <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                <span className="font-display text-3xl font-black" dir="ltr">{pct(completionPct)}</span>
-                <span className="max-w-[92px] text-[11px] font-black leading-tight opacity-90">{t.overall}</span>
-              </div>
-            </div>
-            <dl className="grid min-w-[150px] flex-1 grid-cols-1 gap-2 text-sm font-bold sm:flex-none">
-              <div className="rounded-2xl bg-black/20 px-3 py-2">
-                <dd className="font-display text-lg font-black" dir="ltr">{doneItems} / {totalItems}</dd>
-                <dt className="opacity-85">{t.itemsDone}</dt>
-              </div>
-              <div className="rounded-2xl bg-black/20 px-3 py-2">
-                <dd className="font-display flex items-center gap-1.5 text-lg font-black" dir="ltr">
-                  <Flame size={18} className="text-[var(--gold)]" /> {streak}
-                </dd>
-                <dt className="opacity-85">{t.streak} · {t.today}: {todayCount}</dt>
-              </div>
-              <div className="rounded-2xl bg-black/20 px-3 py-2">
-                <dd className="font-display text-lg font-black" dir="ltr">{attempts.length}</dd>
-                <dt className="opacity-85">{t.attempts} · {level}</dt>
-              </div>
+          <div className="dash-hero-stats flex min-w-0 flex-wrap items-center justify-center gap-4 rounded-3xl bg-white/10 p-4 sm:p-5">
+            <Ring value={doneItems} max={totalItems} color="var(--gold)" size={140} stroke={11}
+              center={pct(completionPct)} sub={t.overall} track="rgba(255,255,255,0.18)" />
+            <dl className="grid min-w-[160px] flex-1 grid-cols-1 gap-2 text-sm font-bold sm:flex-none">
+              {[
+                { icon: ListChecks, v: `${doneItems} / ${totalItems}`, l: t.itemsDone },
+                { icon: Flame, v: `${streak} · ${t.today}: ${todayCount}`, l: t.streak },
+                { icon: History, v: `${attempts.length}`, l: `${t.attempts} · ${level}` },
+              ].map((x) => (
+                <div key={x.l} className="flex items-center gap-3 rounded-2xl bg-black/20 px-3 py-2.5">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/10 text-[var(--gold)]">
+                    <x.icon size={18} />
+                  </span>
+                  <span className="min-w-0">
+                    <dd className="font-display text-base font-black leading-tight" dir="ltr" style={{ textAlign: lang === "de" ? "left" : "right" }}>{x.v}</dd>
+                    <dt className="truncate opacity-85">{x.l}</dt>
+                  </span>
+                </div>
+              ))}
             </dl>
           </div>
         </div>
@@ -691,110 +764,191 @@ export function DashboardView({ level, data, go, openExercise, startLevel, lang 
         </section>
       )}
 
-      {/* ---------- readiness + five skills ---------- */}
-      <div className="mt-4 grid min-w-0 gap-4 lg:grid-cols-3">
-        <section className="min-w-0 rounded-[2rem] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm sm:p-6">
-          <h2 className="font-display flex items-center gap-2 text-xl font-black">
-            <TrendingUp className="shrink-0 text-[var(--terra)]" /> {t.readiness}
-          </h2>
-          <p className="mt-1 text-sm font-bold leading-relaxed text-[var(--dim)]">{t.readinessNote}</p>
-          <div className="mt-4 space-y-4">
-            <div>
-              <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-2 font-black">
-                <span>{t.written}</span>
-                <span dir="ltr">{num(writtenEst)} / 225</span>
-              </div>
-              {bar(writtenEst, 225, 135)}
-              <p className="mt-1 text-sm font-bold text-[var(--dim)]">
+      {/* ---------- telc goal card + Sprechen space card ---------- */}
+      <div className="mt-4 grid min-w-0 gap-4 lg:grid-cols-2">
+        <section className="dash-goal min-w-0 rounded-[2rem] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm sm:p-6">
+          <Head icon={Target} title={`${t.goalTitle} — ${level}`} sub={t.goalSub} />
+          <p className="mt-3 rounded-2xl bg-[var(--surface2)] p-3 text-sm font-black leading-relaxed">{t.goal}</p>
+          <div className="mt-4 grid grid-cols-2 gap-3">
+            <div className="flex flex-col items-center rounded-3xl border border-[var(--border)] p-4 text-center">
+              <Ring value={writtenEst} max={225} color="#0B2D4E" size={112}
+                center={`${num(writtenEst)}`} sub={`/ 225`} />
+              <p className="mt-2 font-black">{t.written}</p>
+              <p className="text-sm font-bold text-[var(--dim)]">
                 {t.passFrom} 135 · {writtenStarted}/4 {t.sectionsStarted}
               </p>
             </div>
-            <div>
-              <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-2 font-black">
-                <span>{t.oral}</span>
-                <span dir="ltr">{oralEst === null ? "—" : num(oralEst)} / 75</span>
-              </div>
-              {bar(oralEst ?? 0, 75, 45, "var(--terra-btn)")}
-              <p className="mt-1 text-sm font-bold text-[var(--dim)]">
+            <div className="flex flex-col items-center rounded-3xl border border-[var(--border)] p-4 text-center">
+              <Ring value={oralEst ?? 0} max={75} color="#0E7A5E" size={112}
+                center={oralEst === null ? "—" : num(oralEst)} sub="/ 75" />
+              <p className="mt-2 font-black">{t.oral}</p>
+              <p className="text-sm font-bold text-[var(--dim)]">
                 {t.passFrom} 45{oralEst === null ? ` · ${t.notStarted}` : ""}
               </p>
             </div>
           </div>
+          <p className="mt-3 text-sm font-bold leading-relaxed text-[var(--dim)]">{t.readinessNote}</p>
           <button onClick={() => go("progress")}
-            className="mt-5 flex w-full items-center justify-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface2)] px-5 py-3 font-black transition hover:shadow">
-            {lang === "de" ? "Fortschritt im Detail" : "تفاصيل تقدّمي"} <Forward size={16} />
+            className="mt-4 flex w-full items-center justify-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface2)] px-5 py-3 font-black transition hover:shadow">
+            <TrendingUp size={17} /> {t.readiness} <Forward size={16} />
           </button>
         </section>
 
-        <section className="min-w-0 rounded-[2rem] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm sm:p-6 lg:col-span-2">
-          <h2 className="font-display text-xl font-black">{t.skills} — {level}</h2>
-          <p className="mt-1 text-sm font-bold leading-relaxed text-[var(--dim)]">{t.skillsSub}</p>
-          <ul className="mt-4 space-y-2.5">
-            {skills.map((s) => {
-              const Icon = SECTION_ICON[s.section];
-              return (
-                <li key={s.section}>
-                  <button onClick={() => go(skillView(s.section))}
-                    aria-label={`${s.section}: ${s.done}/${s.total}, ${pct(s.completion * 100)}`}
-                    className="block w-full min-w-0 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-3.5 text-start transition hover:shadow-md sm:p-4">
-                    <span className="flex min-w-0 flex-wrap items-center gap-3">
-                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-white shadow"
-                        style={{ background: SECTION_COLOR[s.section] }}>
-                        <Icon size={21} />
-                      </span>
-                      <span className="min-w-0 flex-1 basis-40">
-                        <b className="block break-words" dir="ltr">
-                          {s.section} <span className="text-[var(--terra)]">· {s.max} P.</span>
-                        </b>
-                        <span className="block text-sm font-bold text-[var(--dim)]">
-                          {SECTION_SUB[lang][s.section]}
-                          {s.section === weakest.section && attempts.length > 0
-                            ? ` · ${lang === "de" ? "schwächste Fertigkeit" : "أضعف مهارة"}` : ""}
-                        </span>
-                      </span>
-                      <span className="shrink-0 text-end">
-                        <b className="font-display block text-lg" dir="ltr">{pct(s.completion * 100)}</b>
-                        <span className="block text-xs font-bold text-[var(--dim)]">
-                          {t.doneOf} {s.done}/{s.total}
-                        </span>
-                      </span>
-                    </span>
-                    <span className="mt-3 block">{bar(s.done, s.total, undefined, SECTION_COLOR[s.section])}</span>
-                    <span className="mt-1.5 block text-sm font-bold text-[var(--dim)]">
-                      {s.best === null
-                        ? t.notStarted
-                        : `${t.bestAttempt}: ${pct(s.best * 100)} · ${t.estimate}: ${s.estimate === null ? "—" : num(s.estimate)}/${s.max} · ${s.attempts} ${t.attempts}`}
-                    </span>
-                  </button>
+        <section className="dash-space relative min-w-0 overflow-hidden rounded-[2rem] p-5 text-white shadow-xl sm:p-6"
+          style={{ background: "linear-gradient(135deg,#063f31 0%,#0E7A5E 55%,#146B7A 100%)" }}>
+          <div aria-hidden="true" className="pointer-events-none absolute -end-10 -top-14 h-48 w-48 rounded-full bg-white opacity-10 blur-2xl" />
+          <div className="relative">
+            <p className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-black">
+              <Sparkles size={14} /> {t.spaceEyebrow}
+            </p>
+            <div className="mt-3 flex min-w-0 flex-wrap items-center gap-4">
+              <span className="relative flex shrink-0" aria-hidden="true">
+                <span className="flex h-14 w-14 items-center justify-center rounded-full bg-white text-[#0E7A5E] shadow-lg ring-4 ring-white/25">
+                  <UserRound size={28} />
+                </span>
+                <span className="-ms-3 flex h-14 w-14 items-center justify-center rounded-full bg-[#E9B44C] text-[#1e2a22] shadow-lg ring-4 ring-white/25">
+                  <Video size={26} />
+                </span>
+              </span>
+              <h2 className="font-display min-w-0 flex-1 basis-48 break-words text-2xl font-black leading-snug sm:text-3xl">
+                {t.spaceTitle}
+              </h2>
+            </div>
+            <p className="mt-3 max-w-xl font-bold leading-relaxed opacity-95">{t.spaceText}</p>
+            <ol className="mt-4 grid grid-cols-3 gap-2 text-center text-sm font-black">
+              {[
+                { icon: Users, l: t.spaceStep1 },
+                { icon: Link2, l: t.spaceStep2 },
+                { icon: Mic, l: t.spaceStep3 },
+              ].map((x, i) => (
+                <li key={x.l} className="rounded-2xl bg-white/12 px-2 py-3" style={{ background: "rgba(255,255,255,0.12)" }}>
+                  <x.icon size={20} className="mx-auto" />
+                  <span className="mt-1 block leading-tight">{i + 1}. {x.l}</span>
                 </li>
-              );
-            })}
-          </ul>
+              ))}
+            </ol>
+            <div className="mt-4 flex flex-wrap items-center gap-3">
+              <button onClick={() => go("space")}
+                className="flex items-center gap-2 rounded-full bg-white px-6 py-3.5 font-black text-[#063f31] shadow-xl transition hover:brightness-105">
+                <Video size={19} /> {t.spaceCta} <Forward size={17} />
+              </button>
+              <p className="text-sm font-bold opacity-90">{t.spaceNote}</p>
+            </div>
+          </div>
         </section>
       </div>
 
-      {/* ---------- activity + last activity / continue ---------- */}
-      <div className="mt-4 grid min-w-0 gap-4 lg:grid-cols-2">
-        <section className="min-w-0 rounded-[2rem] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm sm:p-6">
-          <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0">
-              <h2 className="font-display flex items-center gap-2 text-xl font-black">
-                <CalendarClock className="shrink-0 text-[var(--terra)]" /> {t.activity}
-              </h2>
-              <p className="mt-1 text-sm font-bold text-[var(--dim)]">{t.activitySub}</p>
-            </div>
-            <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--surface2)] px-3.5 py-2 text-sm font-black">
-              <Flame size={17} className="text-[var(--terra)]" />
-              {streak} {t.dayUnit} · {t.streak}
+      {/* ---------- five skill cards ---------- */}
+      <section className="mt-4 min-w-0 rounded-[2rem] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm sm:p-6">
+        <Head icon={Award} title={`${t.skills} — ${level}`} sub={t.skillsSub}
+          badge={`${doneItems}/${totalItems} · ${pct(completionPct)}`} />
+        <ul className="mt-5 grid min-w-0 grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+          {skills.map((s) => {
+            const Icon = SECTION_ICON[s.section];
+            const isWeak = s.section === weakest.section && attempts.length > 0;
+            return (
+              <li key={s.section} className="min-w-0">
+                <button onClick={() => go(skillView(s.section))}
+                  aria-label={`${s.section}: ${s.done}/${s.total}, ${pct(s.completion * 100)}`}
+                  className="dash-skill group flex h-full w-full min-w-0 flex-col items-center overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--surface)] text-center shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg">
+                  <span className="dash-skill-top flex w-full flex-col items-center px-3 pb-3 pt-4 text-white"
+                    style={{ background: SECTION_GRAD[s.section] }}>
+                    <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/20 shadow ring-1 ring-white/40">
+                      <Icon size={24} />
+                    </span>
+                    <b className="mt-2 break-words leading-tight" dir="ltr">{s.section}</b>
+                    <span className="text-xs font-black opacity-90" dir="ltr">{s.max} Punkte</span>
+                  </span>
+                  <span className="flex w-full flex-1 flex-col items-center px-3 py-3">
+                    <Ring value={s.done} max={s.total} color={SECTION_COLOR[s.section]} size={86} stroke={9}
+                      center={pct(s.completion * 100)} />
+                    <span className="mt-2 text-sm font-black">{SECTION_SUB[lang][s.section]}</span>
+                    <span className="text-sm font-bold text-[var(--dim)]">{t.doneOf} {s.done}/{s.total}</span>
+                    <span className="mt-1 text-xs font-bold leading-relaxed text-[var(--dim)]">
+                      {s.best === null
+                        ? t.notStarted
+                        : `${t.bestAttempt}: ${pct(s.best * 100)} · ${t.estimate}: ${s.estimate === null ? "—" : num(s.estimate)}/${s.max}`}
+                    </span>
+                    {isWeak && (
+                      <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-[var(--terra-btn)] px-2.5 py-1 text-[11px] font-black text-white">
+                        <Target size={12} /> {t.weakestBadge}
+                      </span>
+                    )}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
+      {/* ---------- today's plan as task cards ---------- */}
+      <section className="mt-4 min-w-0 rounded-[2rem] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm sm:p-6">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
+          <Head icon={CalendarCheck} title={`${t.plan} — ${level}`} sub={t.planSub} />
+          <div className="flex shrink-0 items-center gap-2.5">
+            <Ring value={planDoneCount} max={planItems.length} color="var(--accent)" size={64} stroke={9}
+              center={`${planDoneCount}/${planItems.length}`} />
+            <span className="max-w-[110px] text-sm font-black leading-tight">
+              {planDoneCount === planItems.length ? t.planAllDone : t.planProgress}
             </span>
           </div>
-          <div className="mt-5 flex h-36 items-end gap-1.5 sm:gap-2.5" dir="ltr"
+        </div>
+        <ul className="mt-5 grid min-w-0 gap-3 md:grid-cols-3">
+          {planItems.map((item, i) => {
+            const checked = planChecked.includes(item.id);
+            return (
+              <li key={item.id}
+                className={`dash-plan relative flex min-w-0 flex-col overflow-hidden rounded-3xl border-2 p-4 transition ${checked ? "border-[var(--good)] bg-[var(--surface2)]" : "border-[var(--border)] hover:shadow-md"}`}>
+                <span aria-hidden="true" className="absolute inset-x-0 top-0 h-1.5"
+                  style={{ background: checked ? "var(--good)" : planColors[i] }} />
+                <div className="flex min-w-0 items-start gap-2.5 pt-1">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-white shadow"
+                    style={{ background: checked ? "var(--good-btn)" : planColors[i] }}>
+                    {checked ? <Check size={22} /> : <item.icon size={21} />}
+                  </span>
+                  <h3 className={`min-w-0 flex-1 break-words font-black leading-snug ${checked ? "line-through opacity-60" : ""}`}>
+                    {i + 1}. {item.title}
+                  </h3>
+                  <input type="checkbox" checked={checked} onChange={() => togglePlan(item.id)}
+                    aria-label={`${t.markDone}: ${item.title}`}
+                    className="mt-1 h-6 w-6 shrink-0 cursor-pointer accent-[#14532d]" />
+                </div>
+                <button onClick={item.action} className="mt-2 flex-1 text-start"
+                  aria-label={`${t.openNow}: ${item.title}`}>
+                  <span className="block break-words text-sm font-bold leading-relaxed text-[var(--dim)]">
+                    {item.desc}
+                  </span>
+                  <span className="mt-3 inline-flex items-center gap-1 rounded-full bg-[var(--accent)] px-5 py-2.5 text-sm font-black text-[var(--on-accent)]">
+                    {t.openNow} <Forward size={15} />
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
+      {/* ---------- weekly activity columns + continue ---------- */}
+      <div className="mt-4 grid min-w-0 gap-4 lg:grid-cols-2">
+        <section className="min-w-0 rounded-[2rem] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm sm:p-6">
+          <Head icon={CalendarClock} title={t.activity} sub={t.activitySub}
+            badge={`${weekTotal} ${t.weekAttempts}`} />
+          <div className="mt-5 flex h-44 items-end gap-1.5 rounded-3xl bg-[var(--surface2)] px-3 pb-3 pt-4 sm:gap-2.5" dir="ltr"
             role="img" aria-label={`${t.activity}: ${weekTotal} ${t.weekAttempts}`}>
             {week.map((d) => (
               <div key={d.key} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1.5">
-                <span className="text-sm font-black">{d.count}</span>
-                <div className={`w-full max-w-11 rounded-t-2xl transition-all ${d.isToday ? "bg-[var(--terra-btn)]" : "bg-[var(--accent)]"}`}
-                  style={{ height: `${d.count ? Math.max(12, (d.count / maxWeek) * 78) : 5}px`, opacity: d.count ? 1 : 0.25 }} />
+                <span className={`flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-sm font-black ${d.count ? "bg-[var(--surface)] shadow-sm" : "text-[var(--dim)]"}`}>
+                  {d.count}
+                </span>
+                <div className="dash-col w-full max-w-11 rounded-t-2xl rounded-b-md transition-all"
+                  style={{
+                    height: `${d.count ? Math.max(16, (d.count / maxWeek) * 92) : 7}px`,
+                    background: d.isToday
+                      ? "linear-gradient(180deg,#d97a4e,var(--terra-btn))"
+                      : "linear-gradient(180deg,var(--gold),var(--accent))",
+                    opacity: d.count ? 1 : 0.22,
+                  }} />
                 <span className={`w-full truncate text-center text-[11px] font-black ${d.isToday ? "text-[var(--terra)]" : "text-[var(--dim)]"}`}
                   dir={lang === "de" ? "ltr" : "rtl"}>
                   {d.isToday ? t.today : new Intl.DateTimeFormat(locale, { weekday: "short" }).format(d.date)}
@@ -802,17 +956,24 @@ export function DashboardView({ level, data, go, openExercise, startLevel, lang 
               </div>
             ))}
           </div>
-          <p className="mt-3 text-sm font-bold text-[var(--dim)]">
-            {weekTotal > 0 ? `${weekTotal} ${t.weekAttempts} · ${t.today}: ${todayCount}` : t.noActivity}
-          </p>
+          <div className="mt-3 flex flex-wrap gap-2 text-sm font-black">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--surface2)] px-3.5 py-2">
+              <Flame size={16} className="text-[var(--terra)]" /> {streak} {t.dayUnit} · {t.streak}
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--surface2)] px-3.5 py-2">
+              <TrendingUp size={16} className="text-[var(--terra)]" /> {t.bestDay}: {bestWeekDay}
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--surface2)] px-3.5 py-2">
+              {t.today}: {todayCount}
+            </span>
+          </div>
+          {weekTotal === 0 && <p className="mt-2 text-sm font-bold text-[var(--dim)]">{t.noActivity}</p>}
         </section>
 
         <section className="flex min-w-0 flex-col rounded-[2rem] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm sm:p-6">
-          <h2 className="font-display flex items-center gap-2 text-xl font-black">
-            <History className="shrink-0 text-[var(--terra)]" /> {t.lastActivity}
-          </h2>
+          <Head icon={History} title={t.lastActivity} />
           {last ? (
-            <div className="mt-3 min-w-0 rounded-3xl bg-[var(--surface2)] p-4">
+            <div className="mt-4 min-w-0 rounded-3xl bg-[var(--surface2)] p-4">
               <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <span className={`rounded-full px-3 py-1 text-xs font-black ${last.mode === "mock" ? "bg-[var(--terra-btn)] text-white" : "bg-[var(--surface)]"}`}>
                   {last.mode === "mock" ? t.mock : t.practice}
@@ -829,7 +990,7 @@ export function DashboardView({ level, data, go, openExercise, startLevel, lang 
               </p>
             </div>
           ) : (
-            <p className="mt-3 rounded-3xl border border-dashed border-[var(--border)] p-4 font-bold text-[var(--dim)]">
+            <p className="mt-4 rounded-3xl border border-dashed border-[var(--border)] p-4 font-bold text-[var(--dim)]">
               {t.noLast}
             </p>
           )}
@@ -841,76 +1002,35 @@ export function DashboardView({ level, data, go, openExercise, startLevel, lang 
             {continueTarget.kind === "mock" && doneItems >= totalItems && totalItems > 0
               ? t.allDone : t.continueSub}
           </p>
-          <div className="mt-3 flex min-w-0 flex-wrap items-center gap-3 rounded-3xl border-2 border-[var(--gold)] p-4">
-            <div className="min-w-0 flex-1 basis-52">
-              <p className="break-words font-black leading-relaxed">{targetTitle(continueTarget)}</p>
-              <p className="mt-0.5 text-sm font-bold text-[var(--dim)]" dir="ltr">{targetMeta(continueTarget)}</p>
-            </div>
-            <button onClick={() => runTarget(continueTarget)}
-              className="flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--gold)] px-6 py-3 font-black text-[#1e2a22] shadow transition hover:brightness-105">
+          <button onClick={() => runTarget(continueTarget)}
+            className="dash-continue mt-3 flex min-w-0 flex-1 flex-wrap items-center gap-3 rounded-3xl border-2 border-[var(--gold)] p-4 text-start transition hover:shadow-lg"
+            style={{ background: "linear-gradient(120deg,color-mix(in srgb,var(--gold) 16%,var(--surface)),var(--surface))" }}>
+            <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[var(--gold)] text-[#1e2a22] shadow-lg">
+              <Play size={26} />
+            </span>
+            <span className="min-w-0 flex-1 basis-52">
+              <span className="block text-xs font-black text-[var(--terra)]">{t.startHere}</span>
+              <span className="block break-words font-black leading-relaxed">{targetTitle(continueTarget)}</span>
+              <span className="mt-0.5 block text-sm font-bold text-[var(--dim)]" dir="ltr">{targetMeta(continueTarget)}</span>
+            </span>
+            <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--gold)] px-6 py-3 font-black text-[#1e2a22] shadow">
               {t.openNow} <Forward size={17} />
-            </button>
-          </div>
+            </span>
+          </button>
         </section>
       </div>
-
-      {/* ---------- today's plan ---------- */}
-      <section className="mt-4 min-w-0 rounded-[2rem] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm sm:p-6">
-        <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h2 className="font-display flex items-center gap-2 text-xl font-black">
-              <CalendarCheck className="shrink-0 text-[var(--terra)]" /> {t.plan} — {level}
-            </h2>
-            <p className="mt-1 max-w-2xl text-sm font-bold leading-relaxed text-[var(--dim)]">{t.planSub}</p>
-          </div>
-          <span className="shrink-0 rounded-full bg-[var(--surface2)] px-3.5 py-2 text-sm font-black" dir="ltr">
-            {planItems.filter((i) => planChecked.includes(i.id)).length}/{planItems.length}
-            <span className="ms-1.5" dir={lang === "de" ? "ltr" : "rtl"}>{t.planProgress}</span>
-          </span>
-        </div>
-        <ul className="mt-4 grid min-w-0 gap-3 md:grid-cols-3">
-          {planItems.map((item) => {
-            const checked = planChecked.includes(item.id);
-            return (
-              <li key={item.id}
-                className={`flex min-w-0 flex-col rounded-3xl border p-4 ${checked ? "border-[var(--good)] bg-[var(--surface2)]" : "border-[var(--border)]"}`}>
-                <div className="flex min-w-0 items-start gap-2.5">
-                  <input type="checkbox" checked={checked} onChange={() => togglePlan(item.id)}
-                    aria-label={`${t.markDone}: ${item.title}`}
-                    className="mt-1 h-6 w-6 shrink-0 accent-[#14532d]" />
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[var(--panel)] text-[var(--gold)]">
-                    <item.icon size={20} />
-                  </span>
-                  <h3 className={`min-w-0 flex-1 break-words font-black leading-snug ${checked ? "line-through opacity-60" : ""}`}>
-                    {item.title}
-                  </h3>
-                </div>
-                <p className="mt-2.5 flex-1 break-words text-sm font-bold leading-relaxed text-[var(--dim)]">
-                  {item.desc}
-                </p>
-                <button onClick={item.action}
-                  className="mt-3.5 flex w-fit items-center gap-1 rounded-full bg-[var(--accent)] px-5 py-2.5 text-sm font-black text-[var(--on-accent)] transition hover:brightness-105">
-                  {t.openNow} <Forward size={15} />
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
 
       {/* ---------- errors / memo / last mock ---------- */}
       <div className="mt-4 grid min-w-0 gap-4 lg:grid-cols-3">
         <section className="flex min-w-0 flex-col rounded-[2rem] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm sm:p-6">
-          <h2 className="font-display flex items-center gap-2 text-xl font-black">
-            <NotebookPen className="shrink-0 text-[var(--terra)]" /> {t.errorsTitle}
-          </h2>
+          <Head icon={NotebookPen} title={t.errorsTitle} />
           <div className="mt-4 grid grid-cols-2 gap-2 text-center">
-            <div className="rounded-2xl bg-[var(--surface2)] px-2 py-3">
-              <span className="font-display block text-2xl font-black text-[var(--bad)]" dir="ltr">{openErrors.length}</span>
+            <div className="rounded-3xl bg-[var(--surface2)] px-2 py-4">
+              <span className="font-display block text-3xl font-black text-[var(--bad)]" dir="ltr">{openErrors.length}</span>
               <span className="text-xs font-bold text-[var(--dim)]">{t.openErrors} · {level}</span>
             </div>
-            <div className="rounded-2xl bg-[var(--surface2)] px-2 py-3">
-              <span className="font-display block text-2xl font-black text-[var(--good)]" dir="ltr">{masteredErrors}</span>
+            <div className="rounded-3xl bg-[var(--surface2)] px-2 py-4">
+              <span className="font-display block text-3xl font-black text-[var(--good)]" dir="ltr">{masteredErrors}</span>
               <span className="text-xs font-bold text-[var(--dim)]">{t.mastered}</span>
             </div>
           </div>
@@ -951,22 +1071,17 @@ export function DashboardView({ level, data, go, openExercise, startLevel, lang 
         </section>
 
         <section className="flex min-w-0 flex-col rounded-[2rem] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm sm:p-6">
-          <h2 className="font-display flex items-center gap-2 text-xl font-black">
-            <Brain className="shrink-0 text-[var(--terra)]" /> {t.memoTitle}
-          </h2>
-          <div className="mt-4 grid grid-cols-2 gap-2 text-center">
-            <div className="rounded-2xl bg-[var(--surface2)] px-2 py-3">
-              <span className="font-display block text-2xl font-black" dir="ltr">{memoKnown}/{memoTotal}</span>
-              <span className="text-xs font-bold text-[var(--dim)]">{t.memoKnown}</span>
-            </div>
-            <div className="rounded-2xl bg-[var(--surface2)] px-2 py-3">
-              <span className={`font-display block text-2xl font-black ${memoDue ? "text-[var(--bad)]" : "text-[var(--good)]"}`} dir="ltr">
+          <Head icon={Brain} title={t.memoTitle} />
+          <div className="mt-4 flex items-center justify-center gap-4">
+            <Ring value={memoKnown} max={memoTotal} color="var(--accent)" size={104}
+              center={`${memoKnown}/${memoTotal}`} sub={t.memoKnown} />
+            <div className="rounded-3xl bg-[var(--surface2)] px-4 py-4 text-center">
+              <span className={`font-display block text-3xl font-black ${memoDue ? "text-[var(--bad)]" : "text-[var(--good)]"}`} dir="ltr">
                 {memoDue}
               </span>
               <span className="text-xs font-bold text-[var(--dim)]">{t.memoDue}</span>
             </div>
           </div>
-          <div className="mt-3">{bar(memoKnown, memoTotal, undefined, "var(--accent)")}</div>
           <p className="mt-3 flex-1 text-sm font-bold leading-relaxed text-[var(--dim)]">
             {t.memoNote}
             {memoDue > 0
@@ -983,9 +1098,7 @@ export function DashboardView({ level, data, go, openExercise, startLevel, lang 
         </section>
 
         <section className="flex min-w-0 flex-col rounded-[2rem] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm sm:p-6">
-          <h2 className="font-display flex items-center gap-2 text-xl font-black">
-            <Timer className="shrink-0 text-[var(--terra)]" /> {t.mockTitle}
-          </h2>
+          <Head icon={Timer} title={t.mockTitle} />
           {latestMockDate && mockParts.length ? (
             <>
               <p className="mt-3 font-black">
@@ -1031,15 +1144,15 @@ export function DashboardView({ level, data, go, openExercise, startLevel, lang 
       <div className="mt-3 grid min-w-0 grid-cols-1 gap-3 min-[480px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {quickLinks.map((link) => (
           <button key={link.view} onClick={() => go(link.view)}
-            className="flex min-w-0 items-center gap-3 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 text-start shadow-sm transition hover:shadow-md">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--accent)] text-[var(--on-accent)]">
+            className={`flex min-w-0 items-center gap-3 rounded-3xl border p-4 text-start shadow-sm transition hover:-translate-y-0.5 hover:shadow-md ${link.view === "space" ? "border-[#0E7A5E] bg-[#0E7A5E] text-white" : "border-[var(--border)] bg-[var(--surface)]"}`}>
+            <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${link.view === "space" ? "bg-white text-[#0E7A5E]" : "bg-[var(--accent)] text-[var(--on-accent)]"}`}>
               <link.icon size={21} />
             </span>
             <span className="min-w-0 flex-1">
               <b className="block break-words leading-snug">{link.label}</b>
-              <span className="block break-words text-sm font-bold leading-snug text-[var(--dim)]">{link.desc}</span>
+              <span className={`block break-words text-sm font-bold leading-snug ${link.view === "space" ? "opacity-90" : "text-[var(--dim)]"}`}>{link.desc}</span>
             </span>
-            <Forward size={17} className="shrink-0 text-[var(--dim)]" />
+            <Forward size={17} className={`shrink-0 ${link.view === "space" ? "" : "text-[var(--dim)]"}`} />
           </button>
         ))}
       </div>

@@ -112,7 +112,7 @@ export function App() {
   const [view, setView] = useState<View>(() => {
     const q = new URLSearchParams(window.location.search).get("view");
     if (window.location.hash.includes("type=recovery") || q === "reset") return "auth";
-    return (["auth", "profile", "privacy", "terms", "about", "contact", "space"].includes(q ?? "") ? q : "home") as View;
+    return (["auth", "profile", "privacy", "terms", "about", "contact", "space", "dashboard", "home"].includes(q ?? "") ? q : "home") as View;
   });
   const [authMode, setAuthMode] = useState<AuthMode>(() =>
     window.location.hash.includes("type=recovery") || new URLSearchParams(window.location.search).get("view") === "reset" ? "reset" : "login");
@@ -170,23 +170,24 @@ export function App() {
     { view: "home", label: "الرئيسية", icon: Home },
     { view: "dashboard", label: "لوحتي", icon: LayoutDashboard },
     { view: "level", label: "المواد", icon: MapIcon },
+    { view: "space", label: "المساحة", icon: Video },
     { view: "mock", label: "المحاكاة", icon: Timer },
-    { view: "community", label: "المجتمع", icon: Users },
   ];
   const desktopNav: { view: View; label: string; icon: typeof Home; cls: string }[] = [
     { view: "home", label: "الرئيسية", icon: Home, cls: "" },
     { view: "dashboard", label: "لوحتي", icon: LayoutDashboard, cls: "" },
     { view: "level", label: "المواد", icon: MapIcon, cls: "" },
     { view: "train", label: "بنك التمارين", icon: Dumbbell, cls: "hidden 2xl:flex" },
+    { view: "space", label: "مساحة Sprechen", icon: Video, cls: "" },
     { view: "mock", label: "المحاكاة", icon: Timer, cls: "" },
     { view: "partner", label: "ياسمين", icon: MessagesSquare, cls: "hidden 2xl:flex" },
-    { view: "community", label: "المجتمع", icon: Users, cls: "" },
+    { view: "community", label: "المجتمع", icon: Users, cls: "hidden xl:flex" },
   ];
   const menuNav: { view: View; label: string; icon: typeof Home }[] = [
     ...nav,
     { view: "train", label: "بنك التمارين", icon: Dumbbell },
     { view: "partner", label: "ياسمين — شريك المحادثة", icon: MessagesSquare },
-    { view: "space", label: "مساحة Sprechen مع صديق", icon: Video },
+    { view: "community", label: "المجتمع", icon: Users },
     { view: "memo", label: "حزم الحفظ", icon: Brain },
     { view: "errors", label: "دفتر الأخطاء", icon: NotebookPen },
     { view: "progress", label: "تقدّمي", icon: TrendingUp },
@@ -219,14 +220,19 @@ export function App() {
                 {desktopNav.map((n) => (
                   <button key={n.view} onClick={() => go(n.view)} aria-current={view === n.view ? "page" : undefined}
                     className={`${n.cls} relative flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-2 text-sm font-black transition xl:px-3.5 ${
-                      view === n.view ? "bg-[var(--gold)] text-[#1e2a22] shadow" : "opacity-90 hover:bg-[var(--nav-chip-hover)] hover:opacity-100"}`}>
-                    <n.icon size={17} strokeWidth={2.2} /> {n.label}
+                      view === n.view ? "bg-[var(--gold)] text-[#1e2a22] shadow"
+                        : n.view === "space" ? "bg-[#0E7A5E] text-white shadow hover:brightness-110"
+                        : "opacity-90 hover:bg-[var(--nav-chip-hover)] hover:opacity-100"}`}>
+                    <n.icon size={17} strokeWidth={2.2} />
+                    {n.view === "space" ? (
+                      <><span className="xl:hidden">المساحة</span><span className="hidden xl:inline">مساحة Sprechen</span></>
+                    ) : n.label}
                   </button>
                 ))}
               </nav>
 
               <div className="ms-auto flex shrink-0 items-center gap-1 sm:gap-1.5 lg:ms-0">
-                <div className="hidden items-center gap-0.5 rounded-full bg-[var(--nav-chip)] p-1 min-[420px]:flex" role="group" aria-label="اختيار المستوى">
+                <div className="hidden items-center gap-0.5 rounded-full bg-[var(--nav-chip)] p-1 min-[640px]:flex" role="group" aria-label="اختيار المستوى">
                   {(["B1", "B2"] as Level[]).map((l) => (
                     <button key={l} onClick={() => setLevel(l)} aria-pressed={level === l}
                       className={`rounded-full px-3 py-1 font-black transition ${level === l ? "bg-[var(--gold)] text-[#1e2a22]" : "text-[var(--nav-text)] hover:bg-[var(--nav-chip-hover)]"}`}>
@@ -235,7 +241,7 @@ export function App() {
                   ))}
                 </div>
                 <a href={WHATSAPP_GROUP_URL} target="_blank" rel="noopener noreferrer" aria-label="مجموعة Atlas Deutsch على واتساب — تعاون واستفسارات"
-                  className="hidden items-center gap-1.5 rounded-full bg-[#147a3f] px-3.5 py-2 text-sm font-black text-white shadow transition hover:bg-[#0f6534] xl:flex">
+                  className="hidden items-center gap-1.5 rounded-full bg-[#147a3f] px-3.5 py-2 text-sm font-black text-white shadow transition hover:bg-[#0f6534] min-[1600px]:flex">
                   <MessageCircle size={17} strokeWidth={2.2} /> واتساب
                 </a>
                 <button onClick={() => startLevel(level)}
@@ -246,16 +252,22 @@ export function App() {
                   className="hidden h-10 items-center gap-1.5 rounded-full bg-[var(--nav-chip)] px-3 text-sm font-black transition hover:bg-[var(--nav-chip-hover)] min-[1600px]:flex">
                   <UserRound size={18} /> <span className="hidden md:inline">حسابي</span>
                 </button>
+                <button onClick={() => go("space")} aria-current={view === "space" ? "page" : undefined}
+                  aria-label="مساحة Sprechen مع صديق" title="مساحة Sprechen مع صديق"
+                  className={`flex h-9 shrink-0 items-center gap-1.5 rounded-full px-2 text-sm font-black shadow transition sm:h-10 sm:px-3.5 lg:hidden ${
+                    view === "space" ? "bg-[var(--gold)] text-[#1e2a22]" : "bg-[#0E7A5E] text-white hover:brightness-110"}`}>
+                  <Video size={18} /> <span className="hidden min-[480px]:inline">المساحة</span>
+                </button>
                 <button onClick={() => setLang(lang === "de" ? "ar" : "de")} data-no-translate
                   aria-label={lang === "de" ? "Auf Arabisch umschalten" : "Auf Deutsch umschalten"}
                   title={lang === "de" ? "العربية" : "Deutsch"}
-                  className="flex h-10 items-center gap-1.5 rounded-full bg-[var(--nav-chip)] px-2.5 text-sm font-black transition hover:bg-[var(--nav-chip-hover)] sm:px-3.5">
+                  className="flex h-9 items-center gap-1.5 rounded-full bg-[var(--nav-chip)] px-2 text-sm font-black transition hover:bg-[var(--nav-chip-hover)] sm:h-10 sm:px-3.5">
                   <Languages size={18} /> <span className="hidden min-[560px]:inline">{lang === "de" ? "العربية" : "Deutsch"}</span>
                 </button>
                 <div ref={designMenuRef} className="relative shrink-0">
                   <button onClick={() => setDesignMenuOpen((v) => !v)} aria-expanded={designMenuOpen}
                     aria-haspopup="menu" aria-label="المظهر: اختيار التصميم"
-                    className="flex h-10 items-center gap-1.5 rounded-full bg-[var(--nav-chip)] px-2.5 text-sm font-black transition hover:bg-[var(--nav-chip-hover)] sm:px-3.5">
+                    className="flex h-9 items-center gap-1.5 rounded-full bg-[var(--nav-chip)] px-2 text-sm font-black transition hover:bg-[var(--nav-chip-hover)] sm:h-10 sm:px-3.5">
                     <Palette size={18} /> <span className="hidden min-[430px]:inline">المظهر</span>
                   </button>
                   {designMenuOpen && (
@@ -285,12 +297,12 @@ export function App() {
                 <button onClick={toggleTheme} aria-pressed={theme === "dark"}
                   aria-label={theme === "dark" ? "التبديل إلى الوضع الأبيض" : "التبديل إلى الوضع الداكن"}
                   title={theme === "dark" ? "الوضع الأبيض" : "الوضع الداكن"}
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--nav-chip)] transition hover:bg-[var(--nav-chip-hover)]">
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--nav-chip)] transition hover:bg-[var(--nav-chip-hover)] sm:h-10 sm:w-10">
                   {theme === "dark" ? <Sun size={19} /> : <Moon size={19} />}
                 </button>
                 <button onClick={() => setMenuOpen((v) => !v)} aria-expanded={menuOpen}
                   aria-label={menuOpen ? "إغلاق قائمة التنقل" : "فتح قائمة التنقل"}
-                  className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--nav-chip)] transition hover:bg-[var(--nav-chip-hover)] lg:hidden">
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--nav-chip)] transition hover:bg-[var(--nav-chip-hover)] sm:h-10 sm:w-10 lg:hidden">
                   {menuOpen ? <X size={21} /> : <Menu size={21} />}
                 </button>
               </div>
@@ -298,6 +310,18 @@ export function App() {
 
             {menuOpen && (
               <nav className="pop-in border-t border-[var(--nav-border)] px-3 pb-4 pt-3 lg:hidden" aria-label="قائمة التنقل">
+                <button onClick={() => go("space")} aria-current={view === "space" ? "page" : undefined}
+                  className="dash-space mb-2 flex w-full items-center gap-3 rounded-3xl p-4 text-start text-white shadow-lg"
+                  style={{ background: "linear-gradient(120deg,#063f31,#0E7A5E 60%,#146B7A)" }}>
+                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white text-[#0E7A5E] shadow">
+                    <Video size={25} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <b className="block text-base leading-snug">مساحة Sprechen مع صديق</b>
+                    <span className="block text-sm font-bold leading-snug opacity-90">مكالمة صوتية مع طالب آخر: نفس البطاقة ومؤقّت واحد وتبادل أدوار</span>
+                  </span>
+                  <ChevronLeft size={20} className="shrink-0" />
+                </button>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                   {menuNav.map((n) => (
                     <button key={n.view} onClick={() => go(n.view)} aria-current={view === n.view ? "page" : undefined}
@@ -434,7 +458,7 @@ export function App() {
             {nav.map((n) => (
               <button key={n.view} onClick={() => go(n.view)} aria-current={view === n.view ? "page" : undefined}
                 className={`flex flex-col items-center gap-0.5 py-1.5 text-[11px] font-black ${view === n.view ? "" : "opacity-75"}`}>
-                <span className={`flex items-center justify-center rounded-full px-4 py-1 ${view === n.view ? "bg-[var(--gold)] text-[#1e2a22] shadow" : ""}`}>
+                <span className={`flex items-center justify-center rounded-full px-4 py-1 ${view === n.view ? "bg-[var(--gold)] text-[#1e2a22] shadow" : n.view === "space" ? "bg-[#0E7A5E] text-white shadow" : ""}`}>
                   <n.icon size={21} strokeWidth={2.2} />
                 </span>
                 {n.label}
@@ -617,6 +641,46 @@ function HomeView({ level, data, go, startLevel, goSection }: {
           );
         })}
       </div>
+
+      {/* مساحة Sprechen مع صديق — مدخل بارز في الرئيسية */}
+      <section className="dash-space relative mt-8 overflow-hidden rounded-[2rem] p-6 text-white shadow-xl sm:p-8"
+        style={{ background: "linear-gradient(120deg,#063f31 0%,#0E7A5E 55%,#146B7A 100%)" }}>
+        <div aria-hidden="true" className="pointer-events-none absolute -end-12 -top-16 h-56 w-56 rounded-full bg-white opacity-10 blur-2xl" />
+        <div className="relative grid items-center gap-6 lg:grid-cols-[minmax(0,1fr)_auto]">
+          <div className="min-w-0">
+            <p className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-black">
+              <Sparkles size={14} /> جديد · تدرب مع طالب حقيقي
+            </p>
+            <h2 className="font-display mt-3 text-2xl font-black leading-snug sm:text-3xl">
+              مساحة Sprechen مع صديق — تكلّما بحال يوم الامتحان
+            </h2>
+            <p className="mt-2 max-w-2xl font-bold leading-relaxed opacity-95">
+              أنشئ مساحة وابعث رابط الدعوة لصديقك، وادخلا مكالمة صوتية (وفيديو اختياري)
+              بنفس بطاقة Sprechen ومؤقّت واحد وتبادل أدوار متزامن. للطالبين المسجّلين،
+              ولا تُسجَّل المكالمة أبدًا.
+            </p>
+            <ol className="mt-4 flex flex-wrap gap-2 text-sm font-black">
+              <li className="rounded-full px-3.5 py-2" style={{ background: "rgba(255,255,255,0.14)" }}>1. أنشئ المساحة</li>
+              <li className="rounded-full px-3.5 py-2" style={{ background: "rgba(255,255,255,0.14)" }}>2. ابعث رابط الدعوة</li>
+              <li className="rounded-full px-3.5 py-2" style={{ background: "rgba(255,255,255,0.14)" }}>3. تكلّما بالتناوب</li>
+            </ol>
+          </div>
+          <div className="flex flex-col items-center gap-4">
+            <span className="relative flex" aria-hidden="true">
+              <span className="flex h-16 w-16 items-center justify-center rounded-full bg-white text-[#0E7A5E] shadow-lg ring-4 ring-white/25">
+                <UserRound size={32} />
+              </span>
+              <span className="-ms-3 flex h-16 w-16 items-center justify-center rounded-full bg-[#E9B44C] text-[#1e2a22] shadow-lg ring-4 ring-white/25">
+                <Video size={30} />
+              </span>
+            </span>
+            <button onClick={() => go("space")}
+              className="flex items-center gap-2 rounded-full bg-white px-7 py-3.5 font-black text-[#063f31] shadow-xl transition hover:brightness-105">
+              <Video size={19} /> افتح مساحة Sprechen <ChevronLeft size={17} />
+            </button>
+          </div>
+        </div>
+      </section>
 
       {/* أقسام الامتحان الخمسة */}
       <SectionHead eyebrow="مواد الامتحان" title="المهارات الخمس، مرتبة قسمًا قسمًا"
@@ -1034,6 +1098,9 @@ function SectionView({ level, section, data, go, openExercise, onOpenSprechen }:
               </button>
               <button onClick={() => go("partner")} className="rounded-full bg-[var(--terra-btn)] px-6 py-3.5 font-black text-white shadow-xl">
                 تكلّم مع ياسمين
+              </button>
+              <button onClick={() => go("space")} className="flex items-center gap-1.5 rounded-full bg-[#0E7A5E] px-6 py-3.5 font-black text-white shadow-xl">
+                <Video size={18} /> مساحة Sprechen مع صديق
               </button>
             </div>
           )}
