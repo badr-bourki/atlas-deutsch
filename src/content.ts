@@ -11,6 +11,7 @@ import { BATCH4_B1, BATCH4_B1_WRITING, BATCH4_B1_SPEAKING } from "./batch-b1-4";
 import { BATCH5_B1 } from "./batch-b1-5";
 import { EXTRA_SPEAKING_B1, EXTRA_SPEAKING_B2 } from "./sprechen-extra";
 import { EXTRA_WRITING_B1 } from "./schreiben-extra";
+import { EXTRA_SPEAKING_B1_2, EXTRA_SPEAKING_B2_2, EXTRA_WRITING_B1_2, EXTRA_WRITING_B2 } from "./schreiben-sprechen-extra-2";
 export { MEMO_PACKS_B1, type MemoPack } from "./batch-b1-4";
 export type Level = "B1" | "B2";
 export type Section = "Lesen" | "Sprachbausteine" | "Hören" | "Schreiben" | "Sprechen";
@@ -560,6 +561,7 @@ WRITING_TASKS.push(...BATCH5_WRITING);
 
 // مهام Schreiben إضافية بصياغة مهمة ونقاط وعبارات ونماذج من Atlas Deutsch
 WRITING_TASKS.push(...EXTRA_WRITING_B1);
+WRITING_TASKS.push(...EXTRA_WRITING_B1_2, ...EXTRA_WRITING_B2);
 
 export const SPEAKING_CARDS: SpeakingCard[] = [
   {
@@ -660,6 +662,7 @@ SPEAKING_CARDS.push(...BATCH5_SPEAKING);
 
 // مواضيع Sprechen إضافية بمهمة وعبارات وشرح من أطلس
 SPEAKING_CARDS.push(...EXTRA_SPEAKING_B1, ...EXTRA_SPEAKING_B2);
+SPEAKING_CARDS.push(...EXTRA_SPEAKING_B1_2, ...EXTRA_SPEAKING_B2_2);
 
 export const REDEMITTEL: { groupAr: string; groupDe: string; phrases: { de: string; ar: string }[] }[] = [
   { groupAr: "إبداء الرأي", groupDe: "Meinung äußern", phrases: [
