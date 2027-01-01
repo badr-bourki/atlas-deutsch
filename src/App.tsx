@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { api, type ApiResponse } from "./api";
 import { AuthBar } from "./AuthBar";
+import { InstallBanner } from "./InstallBanner";
 import { AuthPage, ProfilePage, type AuthMode } from "./AuthPages";
 import { InfoPageView } from "./LegalPages";
 import { EXAM_STRATEGIES } from "./exam-strategy";
@@ -294,6 +295,7 @@ export function App() {
 
       <main className="mx-auto max-w-[1440px] px-3 pb-28 sm:px-5 md:pb-12 lg:px-8">
         <AuthBar onAuth={() => go("auth")} onProfile={() => go("profile")} />
+        <InstallBanner />
         {(view === "auth") && <AuthPage key={authMode} initialMode={authMode} onTrain={() => startLevel(level)} onProfile={() => go("profile")} />}
         {view === "profile" && <ProfilePage onTrain={() => startLevel(level)} onAuth={() => go("auth")}
           lang={lang} setLang={setLang} theme={theme} setTheme={applyTheme} />}

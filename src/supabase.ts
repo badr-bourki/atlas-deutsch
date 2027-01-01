@@ -10,6 +10,28 @@ export const supabase: SupabaseClient | null = supabaseConfigured
   ? createClient(url as string, anonKey as string, { auth: { flowType: "pkce" } })
   : null;
 
+// اسم المستخدم للترحيب: من ملف الطالب أولًا، ثم بيانات Google/التسجيل.
+// البريد لا يُستعمل بديلًا عن الاسم أبدًا في الترحيب.
+export function nameFromMetadata(user: User | null): string | null {
+  const m = user?.user_metadata ?? {};
+  for (const k of ["full_name", "name", "display_name"]) {
+    const v = typeof m[k] === "string" ? m[k].trim() : "";
+    if (v) return v;
+  }
+  return null;
+}
+
+export async function fetchDisplayName(user: User | null): Promise<string | null> {
+  if (!supabase || !user) return null;
+  try {
+    const { data } = await supabase.from("profiles")
+      .select("display_name").eq("id", user.id).maybeSingle();
+    const v = typeof data?.display_name === "string" ? data.display_name.trim() : "";
+    if (v) return v;
+  } catch { /* نكمل ببيانات الحساب */ }
+  return nameFromMetadata(user);
+}
+
 export async function currentUser(): Promise<User | null> {
   if (!supabase) return null;
   const { data } = await supabase.auth.getSession();

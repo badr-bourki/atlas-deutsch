@@ -2,7 +2,7 @@
 // - الحفظ (تقدم/أخطاء/مراجعة/PDF) في Supabase لكل طالب مسجّل، محمي بـ RLS.
 // - الزائر كيتدرب وكيشوف نتائجه، لكن ما كيتحفظ ليه والو في السحابة.
 // - الذكاء (تصحيح/تقييم/ياسمين/أطلس) عبر مسار خادم Vercel ‏/api/ai بمفتاح Gemini خادمي فقط.
-import { supabase, supabaseConfigured, currentUser } from "./supabase";
+import { supabase, supabaseConfigured, currentUser, fetchDisplayName } from "./supabase";
 
 export type Level = "B1" | "B2";
 
@@ -16,6 +16,7 @@ export interface State {
   personal: boolean;
   authConfigured: boolean;
   userEmail: string | null;
+  userName: string | null;
   attempts: Attempt[];
   writings: { id: number; level: Level; taskTitle: string; wordCount: number; score: number; createdAt: string }[];
   errors: {
@@ -61,7 +62,7 @@ interface ApiMap {
 export type ApiResponse<_T, K extends keyof ApiMap> = ApiMap[K];
 
 const emptyState = (userEmail: string | null = null): State => ({
-  isOwner: false, personal: false, authConfigured: supabaseConfigured, userEmail,
+  isOwner: false, personal: false, authConfigured: supabaseConfigured, userEmail, userName: null,
   attempts: [], writings: [], errors: [], pdfs: [], memo: [],
 });
 
@@ -157,12 +158,13 @@ export const api = {
   async getState(_args: Record<string, never>): Promise<State> {
     const user = await currentUser();
     if (!supabase || !user) return emptyState(user?.email ?? null);
-    const [attempts, writings, mistakes, reviews, pdfFiles] = await Promise.all([
+    const [attempts, writings, mistakes, reviews, pdfFiles, userName] = await Promise.all([
       supabase.from("attempts").select("*").eq("user_id", user.id).order("id", { ascending: false }).limit(200),
       supabase.from("writings").select("id,level,task_title,word_count,score,created_at").eq("user_id", user.id).order("id", { ascending: false }).limit(50),
       supabase.from("mistakes").select("*").eq("user_id", user.id).order("id", { ascending: false }).limit(300),
       supabase.from("review_items").select("*").eq("user_id", user.id).limit(200),
       supabase.from("pdf_files").select("*").eq("user_id", user.id).order("id", { ascending: false }).limit(100),
+      fetchDisplayName(user),
     ]);
     const pdfs = await Promise.all((pdfFiles.data ?? []).map(async (p: Record<string, unknown>) => {
       const { data } = await supabase!.storage.from("pdfs").createSignedUrl(String(p.storage_path), 3600);
@@ -173,7 +175,7 @@ export const api = {
       };
     }));
     return {
-      isOwner: true, personal: true, authConfigured: true, userEmail: user.email ?? null,
+      isOwner: true, personal: true, authConfigured: true, userEmail: user.email ?? null, userName,
       attempts: (attempts.data ?? []).map((a: Record<string, unknown>) => ({
         id: Number(a.id), level: a.level as Level, section: String(a.section),
         exerciseId: String(a.exercise_id), exerciseTitle: String(a.exercise_title),

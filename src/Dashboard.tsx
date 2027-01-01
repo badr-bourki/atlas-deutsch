@@ -65,6 +65,7 @@ const AR = {
   dayUnit: "يوم",
   today: "اليوم",
   accountSaved: "حسابك متصل وتقدمك يُحفظ",
+  addName: "أضف اسمك في «ملفي» باش نرحّبو بيك باسمك",
   guestTitle: "أنت تتصفح كزائر — التدرب مفتوح دون حجب",
   guestText: "يمكنك التدرب والمحاكاة مجانًا. لكن النتائج ودفتر الأخطاء لا يُحفظان في حساب، لذلك قد تبدو هذه اللوحة فارغة حتى بعد التدرب. علامات حزم الحفظ تبقى في متصفحك فقط.",
   guestTextNoAuth: "يمكنك التدرب والمحاكاة مجانًا. الحسابات وحفظ التقدم قيد التفعيل حاليًا، لذلك لا تُحفظ النتائج ودفتر الأخطاء بعد، وقد تبدو هذه اللوحة فارغة. علامات حزم الحفظ تبقى في متصفحك فقط.",
@@ -163,6 +164,7 @@ const DE: typeof AR = {
   dayUnit: "Tage",
   today: "Heute",
   accountSaved: "Du bist angemeldet, dein Fortschritt wird gespeichert",
+  addName: "Trage deinen Namen in „Mein Profil“ ein, damit wir dich damit begrüßen",
   guestTitle: "Du bist als Gast unterwegs – Üben ist ohne Sperre möglich",
   guestText: "Du kannst kostenlos üben und eine Prüfungssimulation machen. Ergebnisse und Fehlerheft werden aber nicht in einem Konto gespeichert, deshalb kann dieses Dashboard auch nach dem Üben leer wirken. Deine Lernpaket-Markierungen bleiben nur in diesem Browser.",
   guestTextNoAuth: "Du kannst kostenlos üben und eine Prüfungssimulation machen. Konten und das Speichern des Fortschritts werden gerade eingerichtet, deshalb werden Ergebnisse und Fehlerheft noch nicht gespeichert und dieses Dashboard kann leer wirken. Deine Lernpaket-Markierungen bleiben nur in diesem Browser.",
@@ -677,9 +679,9 @@ export function DashboardView({ level, data, go, openExercise, startLevel, lang 
               <LayoutDashboard size={14} /> {t.dashboard} · telc Deutsch {level}
             </p>
             <h1 className="font-display mt-3 break-words text-3xl font-black leading-snug sm:text-4xl">
-              {greeting}{data.personal && data.userEmail
-                && !(lang === "de" && /[\u0600-\u06FF]/.test(data.userEmail))
-                ? `${lang === "de" ? ", " : "، "}${data.userEmail.split("@")[0]}` : ""}!
+              {greeting}{data.personal && data.userName
+                ? <>{lang === "de" ? ", " : "، "}<span data-no-translate>{data.userName.split(/\s+/)[0]}</span></>
+                : ""}!
             </h1>
             <p className="mt-2 max-w-2xl font-bold leading-relaxed opacity-95">
               {attempts.length ? t.welcomeStarted : t.welcomeNew}
@@ -706,8 +708,14 @@ export function DashboardView({ level, data, go, openExercise, startLevel, lang 
               </button>
             </div>
             {data.personal && (
-              <p className="mt-3 flex items-center gap-1.5 text-sm font-bold text-[var(--gold)]">
+              <p className="mt-3 flex flex-wrap items-center gap-1.5 text-sm font-bold text-[var(--gold)]">
                 <Check size={16} /> {t.accountSaved}
+                {!data.userName && (
+                  <button onClick={() => go("profile")}
+                    className="rounded-full border border-[var(--gold)]/60 px-3 py-1 font-black transition hover:bg-white/10">
+                    {t.addName}
+                  </button>
+                )}
               </p>
             )}
           </div>

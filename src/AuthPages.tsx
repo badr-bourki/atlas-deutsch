@@ -316,7 +316,7 @@ export function ProfilePage({ onTrain, onAuth, lang, setLang, theme, setTheme }:
       if (user) {
         const { data: profile } = await sb.from("profiles")
           .select("display_name,target_level,daily_minutes").eq("id", user.id).maybeSingle();
-        setDisplayName(String(profile?.display_name ?? user.user_metadata?.full_name ?? ""));
+        setDisplayName(String(profile?.display_name ?? user.user_metadata?.full_name ?? user.user_metadata?.name ?? user.user_metadata?.display_name ?? ""));
         if (profile?.target_level === "B2") setTargetLevel("B2");
         if (profile?.daily_minutes) setDailyMinutes(Number(profile.daily_minutes));
       }
@@ -359,7 +359,7 @@ export function ProfilePage({ onTrain, onAuth, lang, setLang, theme, setTheme }:
     setMsg(error ? friendlyError(error.message) : "تبدلت كلمة المرور بنجاح.");
   };
 
-  const initial = (displayName.trim() || email).charAt(0).toUpperCase();
+  const initial = displayName.trim() ? displayName.trim().charAt(0).toUpperCase() : "؟";
 
   return (
     <div className="mx-auto mt-6 max-w-5xl">
@@ -372,7 +372,9 @@ export function ProfilePage({ onTrain, onAuth, lang, setLang, theme, setTheme }:
             <h1 className="font-display flex items-center gap-2 text-2xl font-black sm:text-3xl">
               <Settings2 size={26} className="shrink-0 text-[var(--gold)]" /> ملفي وإعداداتي
             </h1>
-            <p className="mt-1 truncate font-bold opacity-90">مسجل بـ <span dir="ltr">{email}</span> — تقدمك وأخطاؤك محفوظين في حسابك.</p>
+            {displayName.trim()
+              ? <p className="mt-1 truncate font-bold opacity-90">مرحبًا، <span data-no-translate>{displayName.trim()}</span> — تقدمك وأخطاؤك محفوظين في حسابك.</p>
+              : <p className="mt-1 font-bold opacity-90">مرحبًا بك! اكتب اسمك تحت واحفظه باش نرحّبو بيك باسمك في كل مرة.</p>}
           </div>
           <div className="flex shrink-0 gap-2">
             <span className="flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-1.5 text-sm font-black ring-1 ring-white/20">
@@ -390,6 +392,7 @@ export function ProfilePage({ onTrain, onAuth, lang, setLang, theme, setTheme }:
           <div>
             <label htmlFor="profile-name" className="mb-1 block font-black">الاسم المعروض</label>
             <input id="profile-name" value={displayName} onChange={(e) => setDisplayName(e.target.value)} className={inputCls} placeholder="اسمك" />
+            {!displayName.trim() && <p className="mt-1.5 text-sm font-bold text-[var(--terra)]">ما زال ما عندناش اسمك — كتبه هنا واحفظ الإعدادات.</p>}
           </div>
           <div>
             <span className="mb-1 block font-black">البريد الإلكتروني</span>
