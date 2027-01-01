@@ -405,3 +405,23 @@ begin
     end loop;
   end if;
 end $$;
+
+-- اقتراحات المستخدمين (تعديلات/تحسينات): إدخال فقط للزائر والمسجل،
+-- لا قراءة عامة أبدًا (تُقرأ من لوحة Supabase فقط)، مع قيود طول ونوع.
+create table if not exists public.suggestions (
+  id uuid primary key default gen_random_uuid(),
+  kind text not null check (kind in ('improvement', 'problem', 'content', 'other')),
+  message text not null check (char_length(btrim(message)) between 3 and 1000),
+  name text check (name is null or char_length(name) <= 60),
+  user_id uuid references auth.users (id) on delete set null,
+  lang text check (lang is null or lang in ('ar', 'de')),
+  page text check (page is null or char_length(page) <= 200),
+  created_at timestamptz not null default now()
+);
+alter table public.suggestions enable row level security;
+revoke all on table public.suggestions from public, anon, authenticated;
+grant insert on table public.suggestions to anon, authenticated;
+drop policy if exists suggestions_insert on public.suggestions;
+create policy suggestions_insert on public.suggestions
+  for insert to anon, authenticated
+  with check (user_id is null or user_id = auth.uid());

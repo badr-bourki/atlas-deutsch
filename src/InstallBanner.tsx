@@ -1,7 +1,7 @@
-// اقتراح تثبيت التطبيق (PWA) للداخل الجديد: بطاقة أنيقة قابلة للإغلاق،
-// لا تظهر إن كان مثبّتًا (standalone) ولا تزعج من أغلقها (مهلة 14 يومًا).
+// اقتراح خفيف لتثبيت التطبيق (PWA): حبة مدمجة أسفل الشاشة،
+// تظهر فقط إن لم يكن مثبّتًا (standalone) ولا تزعج من أغلقها (مهلة 14 يومًا).
 import { useEffect, useRef, useState } from "react";
-import { Download, Share, SquarePlus, X } from "lucide-react";
+import { Download, X } from "lucide-react";
 import { useLang } from "./i18n";
 
 interface BeforeInstallPromptEvent extends Event {
@@ -14,22 +14,22 @@ const DISMISS_DAYS = 14;
 
 const T = {
   ar: {
-    title: "ثبّت Atlas Deutsch على هاتفك",
-    text: "ادخل بضغطة واحدة من الشاشة الرئيسية، وتدرّب حتى بلا إنترنت في الصفحات التي زرتها.",
-    install: "ثبّت التطبيق",
-    later: "ليس الآن",
+    text: "ثبّت التطبيق على هاتفك أو حاسوبك",
+    install: "ثبّت",
+    how: "كيف؟",
     close: "إغلاق اقتراح التثبيت",
-    ios: "في آيفون: اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية».",
-    android: "في أندرويد: افتح قائمة المتصفح ⋮ ثم «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».",
+    ios: "آيفون: زر المشاركة ← «إضافة إلى الشاشة الرئيسية».",
+    android: "أندرويد: قائمة المتصفح ⋮ ← «تثبيت التطبيق».",
+    desktop: "الحاسوب: أيقونة التثبيت في شريط العنوان أو قائمة المتصفح ← «تثبيت».",
   },
   de: {
-    title: "Installiere Atlas Deutsch auf deinem Handy",
-    text: "Öffne die App mit einem Tipp vom Startbildschirm und übe auf besuchten Seiten sogar offline.",
-    install: "App installieren",
-    later: "Nicht jetzt",
+    text: "Installiere die App auf Handy oder Computer",
+    install: "Installieren",
+    how: "Wie?",
     close: "Installationsvorschlag schließen",
-    ios: "Auf dem iPhone: Tippe auf „Teilen“ und dann auf „Zum Home-Bildschirm“.",
-    android: "Auf Android: Öffne das Browsermenü ⋮ und wähle „App installieren“ oder „Zum Startbildschirm hinzufügen“.",
+    ios: "iPhone: „Teilen“ ← „Zum Home-Bildschirm“.",
+    android: "Android: Browsermenü ⋮ ← „App installieren“.",
+    desktop: "Computer: Installationssymbol in der Adressleiste oder Browsermenü ← „Installieren“.",
   },
 } as const;
 
@@ -56,8 +56,11 @@ export function InstallBanner() {
   const t = T[lang];
   const [visible, setVisible] = useState(false);
   const [canPrompt, setCanPrompt] = useState(false);
+  const [showHow, setShowHow] = useState(false);
   const promptRef = useRef<BeforeInstallPromptEvent | null>(null);
-  const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const ua = navigator.userAgent;
+  const isIos = /iphone|ipad|ipod/i.test(ua);
+  const isMobile = /android|iphone|ipad|ipod/i.test(ua);
 
   useEffect(() => {
     if (isStandalone() || recentlyDismissed()) return;
@@ -88,7 +91,7 @@ export function InstallBanner() {
 
   const install = async () => {
     const p = promptRef.current;
-    if (!p) return;
+    if (!p) { setShowHow((s) => !s); return; }
     await p.prompt();
     const choice = await p.userChoice.catch(() => null);
     promptRef.current = null;
@@ -98,39 +101,25 @@ export function InstallBanner() {
   };
 
   return (
-    <aside role="complementary" aria-label={t.title}
-      className="pop-in fixed inset-x-3 bottom-24 z-40 mx-auto max-w-md rounded-[1.75rem] border border-[var(--border)] bg-[var(--surface)] p-4 shadow-2xl sm:inset-x-auto sm:bottom-6 sm:end-6 sm:mx-0 sm:w-[380px]">
-      <div className="flex items-start gap-3">
-        <img src="/icon-192.png" alt="" width={52} height={52}
-          className="h-[52px] w-[52px] shrink-0 rounded-2xl shadow" />
-        <div className="min-w-0 flex-1">
-          <h2 className="font-display text-base font-black leading-snug">{t.title}</h2>
-          <p className="mt-0.5 text-sm font-bold leading-relaxed text-[var(--dim)]">{t.text}</p>
-          {!canPrompt && (
-            <p className="mt-1.5 flex items-start gap-1.5 text-sm font-bold leading-relaxed text-[var(--dim)]">
-              {isIos ? <Share size={16} className="mt-0.5 shrink-0 text-[var(--accent)]" />
-                : <SquarePlus size={16} className="mt-0.5 shrink-0 text-[var(--accent)]" />}
-              <span>{isIos ? t.ios : t.android}</span>
-            </p>
-          )}
-          <div className="mt-3 flex flex-wrap gap-2">
-            {canPrompt && (
-              <button onClick={install}
-                className="flex items-center gap-1.5 rounded-full bg-[var(--accent)] px-5 py-2.5 font-black text-[var(--on-accent)] shadow transition hover:brightness-105">
-                <Download size={17} /> {t.install}
-              </button>
-            )}
-            <button onClick={dismiss}
-              className="rounded-full border border-[var(--border)] bg-[var(--surface2)] px-4 py-2.5 font-black transition hover:shadow">
-              {t.later}
-            </button>
-          </div>
-        </div>
+    <aside role="complementary" aria-label={t.text}
+      className="pop-in fixed bottom-[5.5rem] end-3 z-40 w-fit max-w-[calc(100vw-4.5rem)] rounded-full border border-[var(--border)] bg-[var(--surface)]/95 py-1.5 pe-1.5 ps-3 text-[var(--text)] shadow-lg backdrop-blur md:bottom-5 md:end-5">
+      <div className="flex items-center gap-2">
+        <Download size={16} className="shrink-0 text-[var(--accent)]" aria-hidden="true" />
+        <span className="whitespace-nowrap text-[13px] font-black leading-none">{t.text}</span>
+        <button onClick={install}
+          className="shrink-0 rounded-full bg-[var(--accent)] px-3.5 py-1.5 text-[13px] font-black leading-none text-[var(--on-accent)] transition hover:brightness-105">
+          {canPrompt ? t.install : t.how}
+        </button>
         <button onClick={dismiss} aria-label={t.close}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--surface2)] transition hover:shadow">
-          <X size={18} />
+          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--surface2)] transition hover:shadow">
+          <X size={15} />
         </button>
       </div>
+      {showHow && !canPrompt && (
+        <p className="max-w-[19rem] px-1 pb-1 pt-2 text-[13px] font-bold leading-relaxed text-[var(--dim)]">
+          {isIos ? t.ios : isMobile ? t.android : t.desktop}
+        </p>
+      )}
     </aside>
   );
 }

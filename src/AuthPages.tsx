@@ -8,6 +8,7 @@ import {
   UserRoundPlus, Volume2,
 } from "lucide-react";
 import { supabase, supabaseConfigured } from "./supabase";
+import { SuggestButton } from "./Suggest";
 
 export type AuthMode = "login" | "signup" | "forgot" | "reset" | "profile";
 
@@ -469,6 +470,9 @@ export function ProfilePage({ onTrain, onAuth, lang, setLang, theme, setTheme }:
           className="flex items-center justify-center gap-2 rounded-full border border-[var(--terra)] px-5 py-3 font-black text-[var(--terra)] transition hover:bg-[var(--terra-btn)]/10 sm:ms-auto">
           <LogOut size={17} /> تسجيل الخروج
         </button>
+      </div>
+      <div className="mt-4">
+        <SuggestButton variant="card" />
       </div>
       <p className="mt-3 px-2 text-center text-sm font-bold text-[var(--dim)]">
         لحذف حسابك أو طلب نسخة من بياناتك، تواصل معنا من صفحة «اتصل بنا».

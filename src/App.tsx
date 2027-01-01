@@ -10,6 +10,7 @@ import {
 import { api, type ApiResponse } from "./api";
 import { AuthBar } from "./AuthBar";
 import { InstallBanner } from "./InstallBanner";
+import { SuggestButton } from "./Suggest";
 import { AuthPage, ProfilePage, type AuthMode } from "./AuthPages";
 import { InfoPageView } from "./LegalPages";
 import { EXAM_STRATEGIES } from "./exam-strategy";
@@ -385,6 +386,7 @@ export function App() {
             <button onClick={() => go("profile")} className="hover:underline">ملفي وإعداداتي</button>
             <button onClick={() => go("about")} className="hover:underline">من نحن</button>
             <button onClick={() => go("contact")} className="hover:underline">اتصل بنا</button>
+            <SuggestButton variant="footer" />
             <button onClick={() => go("privacy")} className="hover:underline">الخصوصية</button>
             <button onClick={() => go("terms")} className="hover:underline">شروط الاستعمال</button>
           </nav>
