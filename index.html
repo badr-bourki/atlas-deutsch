@@ -20,10 +20,10 @@
         try { d = localStorage.getItem("atlas-design") === "peak" ? "peak" : "classic"; } catch (e) { d = "classic"; }
         document.documentElement.dataset.design = d;
         document.documentElement.style.background = d === "peak"
-          ? (t === "dark" ? "#071426" : "#fbf5e8")
+          ? (t === "dark" ? "#1b120c" : "#f6e7c8")
           : (t === "dark" ? "#071c30" : "#ffffff");
         var m = document.getElementById("theme-color-meta");
-        if (m) m.setAttribute("content", t === "dark" ? "#06182b" : "#ffffff");
+        if (m) m.setAttribute("content", d === "peak" ? (t === "dark" ? "#1f140c" : "#f6e7c8") : (t === "dark" ? "#06182b" : "#ffffff"));
       })();
     </script>
     <link rel="canonical" href="https://atlas-deutsch.vercel.app/" />

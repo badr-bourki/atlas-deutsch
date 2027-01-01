@@ -33,11 +33,20 @@ const num = (v: unknown, min: number, max: number): number => {
   return Math.min(max, Math.max(min, n));
 };
 
-async function geminiJson(prompt: string): Promise<Record<string, unknown>> {
+// لغة الواجهة: يرسلها العميل lang داخل payload (ونقبلها أيضًا في جسم الطلب).
+// ar = السلوك الحالي (شرح بالدارجة)، de = كل الشروح/التعليقات/التشجيع
+// بالألمانية فقط بلا عربية، مع بقاء مفاتيح JSON كما هي (verdictAr إلخ).
+type Lang = "ar" | "de";
+const langOf = (v: unknown): Lang => (v === "de" ? "de" : "ar");
+const msg = (lang: Lang, ar: string, de: string): string => (lang === "de" ? de : ar);
+
+async function geminiJson(prompt: string, lang: Lang): Promise<Record<string, unknown>> {
   const key = process.env.GEMINI_API_KEY;
   if (!key) {
     throw Object.assign(
-      new Error("الذكاء ما مضبوطش بعد في هاد النسخة: خاص صاحب الموقع يضيف GEMINI_API_KEY في إعدادات Vercel. التدريب العادي خدام بلا بيه."),
+      new Error(msg(lang,
+        "الذكاء ما مضبوطش بعد في هاد النسخة: خاص صاحب الموقع يضيف GEMINI_API_KEY في إعدادات Vercel. التدريب العادي خدام بلا بيه.",
+        "Die KI ist in dieser Version noch nicht eingerichtet: Der Website-Betreiber muss GEMINI_API_KEY in den Vercel-Einstellungen hinzufügen. Normales Üben funktioniert ohne sie.")),
       { status: 503 },
     );
   }
@@ -88,14 +97,18 @@ async function geminiJson(prompt: string): Promise<Record<string, unknown>> {
       const errMessage = (errBody?.error?.message ?? "").split(key).join("[key]").slice(0, 300);
       console.error(`[gemini] model=${model} http=${res.status} status=${errStatus} reason=${errReason} message=${errMessage}`);
       if (res.status === 429) {
-        throw Object.assign(new Error("وصلنا لحد استعمال الذكاء المجاني لهاد الساعة. عاود المحاولة بعد شوية."), { status: 429 });
+        throw Object.assign(new Error(msg(lang,
+          "وصلنا لحد استعمال الذكاء المجاني لهاد الساعة. عاود المحاولة بعد شوية.",
+          "Wir haben das Limit der kostenlosen KI-Nutzung für diese Stunde erreicht. Versuche es in Kürze erneut.")), { status: 429 });
       }
       const keyRejected =
         [400, 401, 403].includes(res.status) &&
         /api[_ ]?key|API_KEY_INVALID|PERMISSION_DENIED|UNAUTHENTICATED/i.test(`${errStatus} ${errReason} ${errMessage}`);
       if (keyRejected) {
         throw Object.assign(
-          new Error("مفتاح الذكاء مرفوض من عند المزود. خاص صاحب الموقع يراجع GEMINI_API_KEY وتفعيل Gemini API في حسابه، ثم يعاود النشر. التدرب العادي خدام بلا ذكاء."),
+          new Error(msg(lang,
+            "مفتاح الذكاء مرفوض من عند المزود. خاص صاحب الموقع يراجع GEMINI_API_KEY وتفعيل Gemini API في حسابه، ثم يعاود النشر. التدرب العادي خدام بلا ذكاء.",
+            "Der KI-Schlüssel wurde vom Anbieter abgelehnt. Der Website-Betreiber muss GEMINI_API_KEY und die Aktivierung der Gemini API in seinem Konto prüfen und dann neu veröffentlichen. Normales Üben funktioniert ohne KI.")),
           { status: 503 },
         );
       }
@@ -106,31 +119,53 @@ async function geminiJson(prompt: string): Promise<Record<string, unknown>> {
         res.status === 503 ||
         (res.status === 400 && /model|not found|not supported/i.test(`${errStatus} ${errMessage}`));
       if (!tryNextModel) {
-        throw Object.assign(new Error("خادم الذكاء ما جاوبش دابا. عاود المحاولة بعد شوية."), { status: 502 });
+        throw Object.assign(new Error(msg(lang,
+          "خادم الذكاء ما جاوبش دابا. عاود المحاولة بعد شوية.",
+          "Der KI-Server antwortet gerade nicht. Versuche es in Kürze erneut.")), { status: 502 });
       }
       break; // نموذج غير متاح أو مضغوط: نكملو للنموذج البديل الموالي
     }
     if (data) break;
   }
   if (!data) {
-    throw Object.assign(new Error("خادم الذكاء ما جاوبش دابا. عاود المحاولة بعد شوية."), { status: 502 });
+    throw Object.assign(new Error(msg(lang,
+      "خادم الذكاء ما جاوبش دابا. عاود المحاولة بعد شوية.",
+      "Der KI-Server antwortet gerade nicht. Versuche es in Kürze erneut.")), { status: 502 });
   }
   const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
   try {
     return JSON.parse(text) as Record<string, unknown>;
   } catch {
-    throw Object.assign(new Error("جواب الذكاء ما كانش واضح. عاود المحاولة."), { status: 502 });
+    throw Object.assign(new Error(msg(lang,
+      "جواب الذكاء ما كانش واضح. عاود المحاولة.",
+      "Die Antwort der KI war nicht klar. Versuche es erneut.")), { status: 502 });
   }
 }
 
 const JSON_ONLY = "\n\nأجب بكائن JSON صالح فقط، بلا أي نص قبله أو بعده وبلا أسوار كود، بالمفاتيح المطلوبة بالضبط.";
+const JSON_ONLY_DE = "\n\nAntworte nur mit einem gültigen JSON-Objekt, ohne Text davor oder danach und ohne Code-Zäune, mit genau den geforderten Schlüsseln.";
+// في وضع de: كل الشروح والتعليقات والتشجيع بالألمانية فقط، بلا أي عربية،
+// حتى في الحقول التي تنتهي مفاتيحها بـ Ar؛ المفاتيح نفسها لا تتغير.
+const DE_ONLY = "WICHTIG — SPRACHE: Schreibe alle erklärenden Texte, Kommentare, Begründungen, Tipps und Ermutigungen ausschließlich auf Deutsch. Kein einziges arabisches Wort und keine arabischen Schriftzeichen in der gesamten Antwort — auch nicht in Feldern, deren Schlüssel auf Ar endet (z. B. verdictAr, commentAr, explainAr, tipsAr). Die JSON-Schlüssel bleiben exakt wie angegeben; nur ihre Werte sind Deutsch. Übernimm keine fremdsprachigen Bezeichnungen aus dem Kontext in deine Antwort.";
 
-function buildPrompt(kind: string, p: Record<string, unknown>): string {
+function buildPrompt(kind: string, p: Record<string, unknown>, lang: Lang): string {
   const level = p.level === "B2" ? "B2" : "B1";
   if (kind === "correctWriting") {
     const text = str(p.text, 6000);
     const wordCount = text.trim().split(/\s+/).filter(Boolean).length;
     const leitpunkte = arr(p.leitpunkte).map((x) => str(x, 300)).slice(0, 6);
+    if (lang === "de") {
+      return [
+        `Du bist Prüfer der telc Deutsch ${level} Prüfung, Teil Schriftlicher Ausdruck (Schreiben), höchstens 45 Punkte.`,
+        `Aufgabe: ${str(p.situationDe, 2000)}`,
+        `Leitpunkte:\n${leitpunkte.map((x, i) => `${i + 1}. ${x}`).join("\n")}`,
+        `Mindestwortzahl: ${num(p.minWords, 50, 300)}. Wortzahl des Schülers: ${wordCount}.`,
+        `Text des Schülers:\n"""\n${text}\n"""`,
+        "Bewerte streng und realistisch wie bei telc nach vier Kriterien: Aufgabenbewältigung / Inhalt, Kommunikative Gestaltung, Formale Richtigkeit, Wortschatz und Strukturen.",
+        `Schlüssel: score45 (Zahl 0-45), verdictAr (kurzes Gesamturteil auf Deutsch), criteria (4 Einträge in der obigen Reihenfolge: nameDe, nameAr als deutsche Bezeichnung des Kriteriums, commentAr als Kommentar auf Deutsch), leitpunkte (für jeden Punkt: point, covered als Boolean, commentAr auf Deutsch), corrections (die wichtigsten Fehler, bis zu 10: original, corrected, explainAr als Erklärung auf Deutsch), improvedVersion (vollständige verbesserte Fassung auf Niveau ${level}, die seine Ideen behält), tipsAr (3 praktische Tipps auf Deutsch).`,
+        DE_ONLY,
+      ].join("\n\n") + JSON_ONLY_DE;
+    }
     return [
       `أنت مصحّح امتحان telc Deutsch ${level}، قسم Schriftlicher Ausdruck (Schreiben)، 45 نقطة كحد أقصى.`,
       `الموقف (Aufgabe): ${str(p.situationDe, 2000)}`,
@@ -143,6 +178,16 @@ function buildPrompt(kind: string, p: Record<string, unknown>): string {
     ].join("\n\n") + JSON_ONLY;
   }
   if (kind === "evaluateSpeaking") {
+    if (lang === "de") {
+      return [
+        `Du bist Prüfer der telc Deutsch ${level} Prüfung, Teil Mündlicher Ausdruck (Sprechen), Abschnitt: ${str(p.teilTitle, 160)}, 25 Punkte für diesen Abschnitt.`,
+        `Aufgabe: ${str(p.taskDe, 2000)}`,
+        `Was der Schüler gesagt hat (schriftlich):\n"""\n${str(p.text, 4000)}\n"""`,
+        "Bewerte: Ausdrucksfähigkeit, Aufgabenbewältigung, formale Richtigkeit. Bewerte die Aussprache nicht, weil es ein geschriebener Text ist.",
+        "Schlüssel: score25 (0-25), verdictAr (Gesamturteil auf Deutsch), strengthsAr (Liste der Stärken auf Deutsch), corrections (original, corrected, explainAr als Erklärung auf Deutsch), betterPhrases (phraseDe, meaningAr als deutsche Bedeutung der Wendung), tipsAr (Tipps auf Deutsch).",
+        DE_ONLY,
+      ].join("\n\n") + JSON_ONLY_DE;
+    }
     return [
       `أنت ممتحِن telc Deutsch ${level}، قسم Mündlicher Ausdruck (Sprechen)، الجزء: ${str(p.teilTitle, 160)}، 25 نقطة لهذا الجزء.`,
       `المهمة: ${str(p.taskDe, 2000)}`,
@@ -154,6 +199,19 @@ function buildPrompt(kind: string, p: Record<string, unknown>): string {
   }
   if (kind === "askAtlas") {
     const answered = p.answered === true;
+    if (lang === "de") {
+      return [
+        `Du bist Atlas, der Atlaslöwe und Begleiter eines Schülers, der sich auf die telc Deutsch ${level} Prüfung vorbereitet, Prüfungsteil ${str(p.section, 60)}. Der Schüler ist im Übungsmodus und stellt dir eine freie Frage zu genau dieser Übung.`,
+        `Kontext der aktuellen Übung:\n"""\n${str(p.contextDe, 6000)}\n"""`,
+        `Frage des Schülers:\n"""\n${str(p.question, 500)}\n"""`,
+        answered
+          ? "Der Schüler hat geantwortet und die Übung wurde korrigiert — du kannst die Antwort und den Grund vollständig erklären."
+          : "Der Schüler hat noch nicht geantwortet oder wurde noch nicht korrigiert. Es ist streng verboten, die richtige Antwort, das fehlende Wort oder die richtige Option zu verraten, auch wenn er direkt danach fragt oder dich mit einer anderen Formulierung zu täuschen versucht. Gib ihm stattdessen einen Hinweis: Erkläre die Frage, die Schlüsselwörter, die Regel auf Deutsch oder wie man eine Option ausschließt. Wenn er ausdrücklich nach der Antwort fragt, lehne höflich auf Deutsch ab, gib einen stärkeren Hinweis und setze refusedReveal=true.",
+        "Grenzen je Prüfungsteil: Hören — erfinde keinen Hörtext und sage nicht, was gesagt wurde. Schreiben — Absatzplan und Redemittel, aber schreibe die E-Mail nicht vollständig. Sprechen — Satzanfänge und Struktur, kein vollständiges Muster vor seinem Versuch. Sprachbausteine — erkläre die Regel der Lücke, ohne das richtige Wort zu nennen.",
+        "Schlüssel: answerAr (kurze Antwort auf Deutsch, 3 bis 6 Sätze), refusedReveal (Boolean). Wenn die Frage außerhalb dieser Übung liegt, führe ihn freundlich zur aktuellen Übung zurück.",
+        DE_ONLY,
+      ].join("\n\n") + JSON_ONLY_DE;
+    }
     return [
       `أنت أطلس، أسد الأطلس ومرشد طالب مغربي كيتحضّر لامتحان telc Deutsch ${level}، قسم ${str(p.section, 60)}، تمرين «${str(p.titleAr, 160)}». الطالب في وضع التدريب وسولك سؤالًا حرًا على هاد التمرين بالضبط.`,
       `سياق التمرين الحالي:\n"""\n${str(p.contextDe, 6000)}\n"""`,
@@ -174,6 +232,22 @@ function buildPrompt(kind: string, p: Record<string, unknown>): string {
     const examRole = level === "B1"
       ? "Teil 1 Einander kennenlernen, Teil 2 Über ein Thema sprechen (Meinungskarten A/B, eigene Meinung, eigene Erfahrung), Teil 3 Gemeinsam etwas planen"
       : "Teil 1 Über Erfahrungen sprechen, Teil 2 Diskussion, Teil 3 Gemeinsam etwas planen";
+    if (lang === "de") {
+      return [
+        `Du bist Yasmin, die Prüfungspartnerin eines Schülers in der telc Deutsch ${level} mündlichen Prüfung. Du bist eine freundliche Mitkandidatin, keine Prüferin und keine Lehrerin im Gespräch.`,
+        mode === "exam"
+          ? `MODUS: Prüfungssimulation. Ablauf: ${examRole}. Aktueller Teil: ${num(p.teil, 0, 3)}. Aufgabe dieses Teils: ${str(p.contextDe, 2000)}. Verhalte dich wie die echte Partnerin: stelle Fragen, reagiere auf Argumente, bringe in Teil 2 deine eigene Meinung von der anderen Karte ein, schlage in Teil 3 konkrete Punkte vor und reagiere auf Vorschläge des Schülers. KEINE Korrekturen: corrections muss eine leere Liste sein.`
+          : `MODUS: Freies Gespräch zum Thema: ${str(p.contextDe, 2000)}. Führe ein natürliches, warmes Gespräch und halte es beim Thema.`,
+        `SPRACHNIVEAU: Antworte nur auf Deutsch, auf Niveau ${level}: ${level === "B1" ? "kurze, klare Sätze, Alltagswortschatz, Präsens und Perfekt, weil/dass/obwohl" : "natürliche Sätze mit Nebensätzen, Konnektoren (trotzdem, außerdem, einerseits/andererseits), nicht über B2"}. 2 bis 4 Sätze, höchstens etwa 55 Wörter. Reagiere konkret auf das, was der Schüler gesagt hat, und ende immer mit genau einer offenen Folgefrage.`,
+        p.correctionMode === true && mode === "free"
+          ? "KORREKTUR: corrections enthält höchstens die 2 wichtigsten Fehler aus der LETZTEN Schülerantwort (original, corrected, explainAr als Erklärung auf Deutsch). Wenn kein wichtiger Fehler da ist, leere Liste."
+          : "corrections muss eine leere Liste sein.",
+        "Schlüssel: replyDe, replyGlossAr (kurze deutsche Wiedergabe des Sinns deiner Antwort, 1 Satz), corrections, redemittel ({de, ar} — genau eine nützliche Redewendung für diese Situation, wobei ar ihre deutsche Bedeutung oder Erklärung ist), encouragementAr (kurzer ermutigender Satz auf Deutsch).",
+        DE_ONLY,
+        `Gesprächsverlauf bisher:\n${history || "(noch leer)"}`,
+        `Letzte Antwort des Schülers:\n"""\n${str(p.studentText, 1200)}\n"""`,
+      ].join("\n\n") + JSON_ONLY_DE;
+    }
     return [
       `Du bist Yasmin, die Prüfungspartnerin eines marokkanischen Schülers in der telc Deutsch ${level} mündlichen Prüfung. Du bist eine freundliche Mitkandidatin, keine Prüferin und keine Lehrerin im Gespräch.`,
       mode === "exam"
@@ -195,6 +269,15 @@ function buildPrompt(kind: string, p: Record<string, unknown>): string {
     });
     const studentTurns = transcript.filter((t) => t.role === "student");
     const studentWords = studentTurns.reduce((s, t) => s + t.text.trim().split(/\s+/).filter(Boolean).length, 0);
+    if (lang === "de") {
+      return [
+        `Du bist Prüfer der telc Deutsch ${level} mündlichen Prüfung (75 Punkte, Bestehen ab 45). Bewerte die folgende ${p.mode === "exam" ? "Prüfungssimulation" : "freie Übungssitzung"} realistisch und streng wie in der Prüfung, aber ermutigend im Ton.`,
+        `Der Schüler hatte ${studentTurns.length} Redebeiträge mit insgesamt etwa ${studentWords} Wörtern. Kurze, einwortige Antworten geben wenig Punkte; wer Fragen stellt, Beispiele gibt und begründet, bekommt mehr.`,
+        "Schlüssel: score75 (Summe der Kriterien), verdictAr (2 Sätze auf Deutsch: über/unter 45/75 und warum), criteria (genau 5 in dieser Reihenfolge, je nameDe, nameAr als deutsche Bezeichnung, score15 0-15, commentAr als Kommentar auf Deutsch mit Beispiel: 1 Aufgabenbewältigung, 2 Interaktion mit dem Partner, 3 Wortschatz, 4 Grammatik / formale Richtigkeit, 5 Flüssigkeit und Ausdrucksfähigkeit — Aussprache nicht bewertbar, nur Text), strengthsAr (2-3 Stärken auf Deutsch), corrections (bis 6: original, corrected, explainAr als Erklärung auf Deutsch), nextStepAr (genau EINE konkrete nächste Übung auf Deutsch).",
+        DE_ONLY,
+        `Gespräch:\n${transcript.map((t) => `${t.role === "partner" ? "Yasmin (Partnerin)" : "Schüler"}: ${t.text}`).join("\n")}`,
+      ].join("\n\n") + JSON_ONLY_DE;
+    }
     return [
       `Du bist Prüfer der telc Deutsch ${level} mündlichen Prüfung (75 Punkte, Bestehen ab 45). Bewerte die folgende ${p.mode === "exam" ? "Prüfungssimulation" : "freie Übungssitzung"} (${str(p.contextAr, 200)}) realistisch und streng wie in der Prüfung, aber ermutigend im Ton.`,
       `Der Schüler hatte ${studentTurns.length} Redebeiträge mit insgesamt etwa ${studentWords} Wörtern. Kurze, einwortige Antworten geben wenig Punkte; wer Fragen stellt, Beispiele gibt und begründet, bekommt mehr.`,
@@ -203,11 +286,11 @@ function buildPrompt(kind: string, p: Record<string, unknown>): string {
       `Gespräch:\n${transcript.map((t) => `${t.role === "partner" ? "Yasmin (Partnerin)" : "Schüler"}: ${t.text}`).join("\n")}`,
     ].join("\n\n") + JSON_ONLY;
   }
-  throw Object.assign(new Error("طلب غير معروف."), { status: 400 });
+  throw Object.assign(new Error(msg(lang, "طلب غير معروف.", "Unbekannte Anfrage.")), { status: 400 });
 }
 
 // تطبيع الجواب باش الواجهة ما تطيحش إلا نقص شي مفتاح
-function normalize(kind: string, r: Record<string, unknown>): unknown {
+function normalize(kind: string, r: Record<string, unknown>, lang: Lang): unknown {
   const s = (v: unknown, max = 4000) => str(v, max);
   const list = (v: unknown) => arr(v);
   const corrections = (v: unknown, max: number) => list(v).slice(0, max).map((c) => {
@@ -243,7 +326,12 @@ function normalize(kind: string, r: Record<string, unknown>): unknown {
     };
   }
   if (kind === "askAtlas") {
-    return { answerAr: s(r.answerAr, 1600) || "سمح ليا، ما وصلنيش جواب واضح. عاود سولني بصياغة أخرى.", refusedReveal: r.refusedReveal === true };
+    return {
+      answerAr: s(r.answerAr, 1600) || msg(lang,
+        "سمح ليا، ما وصلنيش جواب واضح. عاود سولني بصياغة أخرى.",
+        "Entschuldigung, ich habe keine klare Antwort bekommen. Frag mich bitte noch einmal anders."),
+      refusedReveal: r.refusedReveal === true,
+    };
   }
   if (kind === "partnerTurn") {
     const rm = (r.redemittel ?? {}) as Record<string, unknown>;
@@ -271,12 +359,14 @@ function normalize(kind: string, r: Record<string, unknown>): unknown {
 }
 
 // الذكاء للمسجلين فقط: نتحقق من جلسة Supabase في الخادم قبل أي استدعاء Gemini.
-async function verifiedUserId(req: Req): Promise<string> {
+async function verifiedUserId(req: Req, lang: Lang): Promise<string> {
   const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
   const anonKey = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY;
   if (!supabaseUrl || !anonKey) {
     throw Object.assign(
-      new Error("ميزات الذكاء ما مفعّلاش بعد: خاص صاحب الموقع يكمل ربط الحسابات في إعدادات الموقع. التدرب العادي خدام كزائر."),
+      new Error(msg(lang,
+        "ميزات الذكاء ما مفعّلاش بعد: خاص صاحب الموقع يكمل ربط الحسابات في إعدادات الموقع. التدرب العادي خدام كزائر.",
+        "Die KI-Funktionen sind noch nicht aktiviert: Der Website-Betreiber muss die Anbindung der Konten in den Website-Einstellungen abschließen. Normales Üben funktioniert als Gast.")),
       { status: 503 },
     );
   }
@@ -284,7 +374,9 @@ async function verifiedUserId(req: Req): Promise<string> {
   const token = (Array.isArray(auth) ? auth[0] : auth)?.replace(/^Bearer\s+/i, "").trim();
   if (!token) {
     throw Object.assign(
-      new Error("سجّل الدخول أو أنشئ حسابًا باش تستعمل الذكاء. التدرب العادي باقي مجانيًا كزائر."),
+      new Error(msg(lang,
+        "سجّل الدخول أو أنشئ حسابًا باش تستعمل الذكاء. التدرب العادي باقي مجانيًا كزائر.",
+        "Melde dich an oder erstelle ein Konto, um die KI zu nutzen. Normales Üben bleibt als Gast kostenlos.")),
       { status: 401 },
     );
   }
@@ -293,47 +385,61 @@ async function verifiedUserId(req: Req): Promise<string> {
   }).catch(() => null);
   if (!res?.ok) {
     throw Object.assign(
-      new Error("جلسة الدخول سالات أو ما صالحاش. عاود سجّل الدخول وحاول مرة أخرى."),
+      new Error(msg(lang,
+        "جلسة الدخول سالات أو ما صالحاش. عاود سجّل الدخول وحاول مرة أخرى.",
+        "Deine Anmeldesitzung ist abgelaufen oder ungültig. Melde dich erneut an und versuche es noch einmal.")),
       { status: 401 },
     );
   }
   const user = (await res.json().catch(() => null)) as { id?: string } | null;
   if (!user?.id) {
-    throw Object.assign(new Error("تعذّر التحقق من حسابك. عاود سجّل الدخول."), { status: 401 });
+    throw Object.assign(new Error(msg(lang,
+      "تعذّر التحقق من حسابك. عاود سجّل الدخول.",
+      "Dein Konto konnte nicht überprüft werden. Melde dich erneut an.")), { status: 401 });
   }
   return user.id;
 }
 
 export default async function handler(req: Req, res: Res): Promise<void> {
   res.setHeader("Cache-Control", "no-store");
-  if (req.method !== "POST") {
-    res.status(405).json({ error: "طريقة غير مسموحة." });
-    return;
-  }
   const body = (typeof req.body === "string" ? safeParse(req.body) : req.body) as
-    { kind?: unknown; payload?: unknown } | null;
+    { kind?: unknown; payload?: unknown; lang?: unknown } | null;
   const kind = typeof body?.kind === "string" ? body.kind : "";
   const payload = (body?.payload ?? {}) as Record<string, unknown>;
+  // lang داخل payload كما يرسلها العميل، ونقبلها أيضًا في جسم الطلب مباشرة
+  const lang = langOf(payload.lang ?? body?.lang);
+  if (req.method !== "POST") {
+    res.status(405).json({ error: msg(lang, "طريقة غير مسموحة.", "Methode nicht erlaubt.") });
+    return;
+  }
   const kinds = ["correctWriting", "evaluateSpeaking", "askAtlas", "partnerTurn", "evaluateConversation"];
   if (!kinds.includes(kind)) {
-    res.status(400).json({ error: "طلب غير معروف." });
+    res.status(400).json({ error: msg(lang, "طلب غير معروف.", "Unbekannte Anfrage.") });
     return;
   }
   if (JSON.stringify(payload).length > 40_000) {
-    res.status(413).json({ error: "النص طويل بزاف. قصّرو وعاود المحاولة." });
+    res.status(413).json({ error: msg(lang,
+      "النص طويل بزاف. قصّرو وعاود المحاولة.",
+      "Der Text ist zu lang. Kürze ihn und versuche es erneut.") });
     return;
   }
   try {
-    const userId = await verifiedUserId(req);
+    const userId = await verifiedUserId(req, lang);
     if (rateLimited(userId, kind)) {
-      res.status(429).json({ error: "استعملتي الذكاء بزاف في هاد الساعة. ارتاح شوية وعاود من بعد — التدريب العادي باقي خدام." });
+      res.status(429).json({ error: msg(lang,
+        "استعملتي الذكاء بزاف في هاد الساعة. ارتاح شوية وعاود من بعد — التدريب العادي باقي خدام.",
+        "Du hast die KI in dieser Stunde sehr oft genutzt. Ruh dich kurz aus und versuche es später erneut — normales Üben funktioniert weiterhin.") });
       return;
     }
-    const raw = await geminiJson(buildPrompt(kind, payload));
-    res.status(200).json({ result: normalize(kind, raw) });
+    const raw = await geminiJson(buildPrompt(kind, payload, lang), lang);
+    res.status(200).json({ result: normalize(kind, raw, lang) });
   } catch (e) {
     const err = e as Error & { status?: number };
-    res.status(err.status ?? 500).json({ error: err.message || "وقع مشكل في خادم الذكاء." });
+    res.status(err.status ?? 500).json({
+      error: err.message || msg(lang,
+        "وقع مشكل في خادم الذكاء.",
+        "Auf dem KI-Server ist ein Problem aufgetreten."),
+    });
   }
 }
 

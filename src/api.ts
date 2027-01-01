@@ -65,29 +65,53 @@ const emptyState = (userEmail: string | null = null): State => ({
   attempts: [], writings: [], errors: [], pdfs: [], memo: [],
 });
 
+// لغة الواجهة الحالية: تُقرأ من localStorage ‏(atlas-lang) عند كل استدعاء،
+// وتُرسل lang داخل payload كل callAi باش يجاوب الذكاء بنفس لغة الواجهة.
+export type UiLang = "ar" | "de";
+export function uiLang(): UiLang {
+  try {
+    return localStorage.getItem("atlas-lang") === "de" ? "de" : "ar";
+  } catch {
+    return "ar";
+  }
+}
+const msg = (lang: UiLang, ar: string, de: string): string => (lang === "de" ? de : ar);
+
 async function callAi<T>(kind: string, payload: unknown): Promise<T> {
+  const lang = uiLang();
   // نموذج الموقع: التدرب مجاني للزائر، والذكاء للمسجلين فقط.
   if (!supabaseConfigured || !supabase) {
-    throw new Error("ميزات الذكاء ما مفعّلاش بعد في هاد النسخة: خاص صاحب الموقع يكمل ربط الحسابات والذكاء. التدرب العادي والمحاكاة خدامين كزائر.");
+    throw new Error(msg(lang,
+      "ميزات الذكاء ما مفعّلاش بعد في هاد النسخة: خاص صاحب الموقع يكمل ربط الحسابات والذكاء. التدرب العادي والمحاكاة خدامين كزائر.",
+      "Die KI-Funktionen sind in dieser Version noch nicht aktiviert: Der Website-Betreiber muss die Anbindung von Konten und KI noch abschließen. Normales Üben und Simulationen funktionieren als Gast."));
   }
   const { data: sessionData } = await supabase.auth.getSession();
   const token = sessionData.session?.access_token;
   if (!token) {
-    throw new Error("سجّل الدخول أو أنشئ حسابًا باش تستعمل الذكاء: تصحيح Schreiben وتقييم Sprechen ومساعد أطلس وياسمين. التدرب العادي باقي مجانيًا كزائر.");
+    throw new Error(msg(lang,
+      "سجّل الدخول أو أنشئ حسابًا باش تستعمل الذكاء: تصحيح Schreiben وتقييم Sprechen ومساعد أطلس وياسمين. التدرب العادي باقي مجانيًا كزائر.",
+      "Melde dich an oder erstelle ein Konto, um die KI zu nutzen: Schreiben-Korrektur, Sprechen-Bewertung, Atlas-Assistent und Yasmin. Normales Üben bleibt als Gast kostenlos."));
   }
+  const payloadWithLang = payload && typeof payload === "object" && !Array.isArray(payload)
+    ? { ...(payload as Record<string, unknown>), lang }
+    : { value: payload, lang };
   let res: Response;
   try {
     res = await fetch("/api/ai", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ kind, payload }),
+      body: JSON.stringify({ kind, payload: payloadWithLang }),
     });
   } catch {
-    throw new Error("تعذّر الاتصال بخادم الذكاء. تأكد من الإنترنت وعاود المحاولة.");
+    throw new Error(msg(lang,
+      "تعذّر الاتصال بخادم الذكاء. تأكد من الإنترنت وعاود المحاولة.",
+      "Die Verbindung zum KI-Server ist fehlgeschlagen. Prüfe deine Internetverbindung und versuche es erneut."));
   }
   const data = (await res.json().catch(() => null)) as { result?: T; error?: string } | null;
   if (!res.ok || !data?.result) {
-    throw new Error(data?.error ?? "وقع مشكل في خادم الذكاء. عاود المحاولة بعد شوية.");
+    throw new Error(data?.error ?? msg(lang,
+      "وقع مشكل في خادم الذكاء. عاود المحاولة بعد شوية.",
+      "Auf dem KI-Server ist ein Problem aufgetreten. Versuche es in Kürze erneut."));
   }
   return data.result;
 }
@@ -249,24 +273,35 @@ export const api = {
   async uploadPdf(args: {
     title: string; level: "B1" | "B2" | "عام"; section: string; dataBase64: string; mimeType: string;
   }): Promise<{ id: number }> {
+    const lang = uiLang();
     const user = await currentUser();
-    if (!supabase || !user) throw new Error("سجّل الدخول أولًا باش ترفع ملفاتك وتحفظها في حسابك.");
-    if (args.mimeType !== "application/pdf") throw new Error("الملف يجب أن يكون PDF");
+    if (!supabase || !user) throw new Error(msg(lang,
+      "سجّل الدخول أولًا باش ترفع ملفاتك وتحفظها في حسابك.",
+      "Melde dich zuerst an, um deine Dateien hochzuladen und in deinem Konto zu speichern."));
+    if (args.mimeType !== "application/pdf") throw new Error(msg(lang,
+      "الملف يجب أن يكون PDF",
+      "Die Datei muss eine PDF-Datei sein"));
     const binary = atob(args.dataBase64);
     const bytes = new Uint8Array(binary.length);
     for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
     if (bytes.length < 5 || String.fromCharCode(...bytes.subarray(0, 4)) !== "%PDF") {
-      throw new Error("هذا الملف ليس PDF صالحًا");
+      throw new Error(msg(lang,
+        "هذا الملف ليس PDF صالحًا",
+        "Diese Datei ist keine gültige PDF-Datei"));
     }
     const path = `${user.id}/${Date.now()}-${Math.random().toString(36).slice(2, 10)}.pdf`;
     const { error: upErr } = await supabase.storage.from("pdfs")
       .upload(path, new Blob([bytes], { type: "application/pdf" }), { contentType: "application/pdf" });
-    if (upErr) throw new Error("تعذّر رفع الملف. تأكد أن Bucket باسم pdfs موجود في Supabase (انظر supabase/schema.sql).");
+    if (upErr) throw new Error(msg(lang,
+      "تعذّر رفع الملف. تأكد أن Bucket باسم pdfs موجود في Supabase (انظر supabase/schema.sql).",
+      "Die Datei konnte nicht hochgeladen werden. Stelle sicher, dass in Supabase ein Bucket namens pdfs existiert (siehe supabase/schema.sql)."));
     const { data, error } = await supabase.from("pdf_files").insert({
       user_id: user.id, title: args.title, level: args.level, section: args.section,
       storage_path: path, size_bytes: bytes.length,
     }).select("id").single();
-    if (error) throw new Error("ترفع الملف لكن تعذّر تسجيله. عاود المحاولة.");
+    if (error) throw new Error(msg(lang,
+      "ترفع الملف لكن تعذّر تسجيله. عاود المحاولة.",
+      "Die Datei wurde hochgeladen, konnte aber nicht registriert werden. Versuche es erneut."));
     return { id: Number(data?.id ?? 0) };
   },
 

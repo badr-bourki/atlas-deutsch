@@ -5,7 +5,7 @@ import {
   Library, NotebookPen, TrendingUp, Home, Dumbbell, Play, Square, Check,
   X, ChevronLeft, ChevronRight, Upload, Trash2, Sparkles, CalendarCheck, Stethoscope,
   Award, RotateCcw, Eye, EyeOff, FileText, Volume2, Brain, CalendarClock,
-  LayoutDashboard, Users, MessageCircle, Map as MapIcon, Menu, UserRound, ShieldCheck, Scale, Info, Mail, Settings2 as SettingsIcon, Sun, Moon, Palette, Route, GraduationCap, ListChecks, CircleHelp, UserRoundPlus,
+  LayoutDashboard, Users, Languages, Video, MessageCircle, Map as MapIcon, Menu, UserRound, ShieldCheck, Scale, Info, Mail, Settings2 as SettingsIcon, Sun, Moon, Palette, Route, GraduationCap, ListChecks, CircleHelp, UserRoundPlus,
 } from "lucide-react";
 import { api, type ApiResponse } from "./api";
 import { AuthBar } from "./AuthBar";
@@ -21,6 +21,9 @@ import { BrandLockup } from "./Brand";
 import { PartnerView } from "./Partner";
 import { ExerciseAssistant, WritingAssistant, SpeakingAssistant } from "./Assistant";
 import { PanoramicHero, PromoFilmModal, CommunityView, WhatsAppButton, FloatingWhatsApp } from "./Showcase";
+import { DashboardView } from "./Dashboard";
+import { SpaceView } from "./Space";
+import { useLang } from "./i18n";
 
 // قراءة ملف PDF المختار كـ base64 قبل رفعه إلى Supabase Storage
 async function fileToBase64(file: File): Promise<{ dataBase64: string; mimeType: string }> {
@@ -33,7 +36,7 @@ async function fileToBase64(file: File): Promise<{ dataBase64: string; mimeType:
 type State = ApiResponse<typeof api, "getState">;
 type WritingFeedback = ApiResponse<typeof api, "correctWriting">["feedback"];
 type SpeakingFeedback = ApiResponse<typeof api, "evaluateSpeaking">["feedback"];
-type View = "home" | "dashboard" | "level" | "section" | "community" | "train" | "exercise" | "mock" | "schreiben" | "sprechen" | "redemittel" | "diagnostic" | "errors" | "pdfs" | "progress" | "coverage" | "memo" | "partner" | "auth" | "profile" | "privacy" | "terms" | "about" | "contact";
+type View = "home" | "dashboard" | "level" | "section" | "community" | "train" | "exercise" | "mock" | "schreiben" | "sprechen" | "redemittel" | "diagnostic" | "errors" | "pdfs" | "progress" | "coverage" | "memo" | "partner" | "space" | "auth" | "profile" | "privacy" | "terms" | "about" | "contact";
 
 const SECTION_ICON: Record<Section, typeof BookOpen> = {
   Lesen: BookOpen, Sprachbausteine: Puzzle, Hören: Headphones, Schreiben: PenLine, Sprechen: MessagesSquare,
@@ -109,7 +112,7 @@ export function App() {
   const [view, setView] = useState<View>(() => {
     const q = new URLSearchParams(window.location.search).get("view");
     if (window.location.hash.includes("type=recovery") || q === "reset") return "auth";
-    return (["auth", "profile", "privacy", "terms", "about", "contact"].includes(q ?? "") ? q : "home") as View;
+    return (["auth", "profile", "privacy", "terms", "about", "contact", "space"].includes(q ?? "") ? q : "home") as View;
   });
   const [authMode, setAuthMode] = useState<AuthMode>(() =>
     window.location.hash.includes("type=recovery") || new URLSearchParams(window.location.search).get("view") === "reset" ? "reset" : "login");
@@ -133,11 +136,12 @@ export function App() {
   const [design, setDesign] = useState<"classic" | "peak">(() =>
     document.documentElement.dataset.design === "peak" ? "peak" : "classic");
   const [designMenuOpen, setDesignMenuOpen] = useState(false);
+  const [lang, setLang] = useLang();
   const designMenuRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     document.documentElement.dataset.design = design;
     document.documentElement.style.background = design === "peak"
-      ? (theme === "dark" ? "#071426" : "#fbf5e8")
+      ? (theme === "dark" ? "#1b120c" : "#f6e7c8")
       : (theme === "dark" ? "#071c30" : "#ffffff");
     try { localStorage.setItem("atlas-design", design); } catch { /* التفضيل يبقى لهذه الجلسة */ }
   }, [design, theme]);
@@ -182,6 +186,7 @@ export function App() {
     ...nav,
     { view: "train", label: "بنك التمارين", icon: Dumbbell },
     { view: "partner", label: "ياسمين — شريك المحادثة", icon: MessagesSquare },
+    { view: "space", label: "مساحة Sprechen مع صديق", icon: Video },
     { view: "memo", label: "حزم الحفظ", icon: Brain },
     { view: "errors", label: "دفتر الأخطاء", icon: NotebookPen },
     { view: "progress", label: "تقدّمي", icon: TrendingUp },
@@ -198,7 +203,7 @@ export function App() {
   ];
 
   return (
-    <div dir="rtl" lang="ar" className="min-h-screen text-[var(--text)]">
+    <div dir={lang === "de" ? "ltr" : "rtl"} lang={lang} className="min-h-screen text-[var(--text)]">
       {/* شريط تنقل احترافي: زجاجي ثابت، شعار وروابط وحالة نشطة وإجراءات */}
       <header className="sticky top-0 z-40 pt-safe">
         <div className="mx-auto max-w-[1440px] px-3 pt-2 sm:px-5 lg:px-8">
@@ -242,6 +247,12 @@ export function App() {
                   className="hidden h-10 items-center gap-1.5 rounded-full bg-[var(--nav-chip)] px-3 text-sm font-black transition hover:bg-[var(--nav-chip-hover)] min-[1600px]:flex">
                   <UserRound size={18} /> <span className="hidden md:inline">حسابي</span>
                 </button>
+                <button onClick={() => setLang(lang === "de" ? "ar" : "de")} data-no-translate
+                  aria-label={lang === "de" ? "Auf Arabisch umschalten" : "Auf Deutsch umschalten"}
+                  title={lang === "de" ? "العربية" : "Deutsch"}
+                  className="flex h-10 items-center gap-1.5 rounded-full bg-[var(--nav-chip)] px-2.5 text-sm font-black transition hover:bg-[var(--nav-chip-hover)] sm:px-3.5">
+                  <Languages size={18} /> <span className="hidden min-[560px]:inline">{lang === "de" ? "العربية" : "Deutsch"}</span>
+                </button>
                 <div ref={designMenuRef} className="relative shrink-0">
                   <button onClick={() => setDesignMenuOpen((v) => !v)} aria-expanded={designMenuOpen}
                     aria-haspopup="menu" aria-label="المظهر: اختيار التصميم"
@@ -253,14 +264,14 @@ export function App() {
                       className="pop-in absolute end-0 top-[calc(100%+0.6rem)] z-50 w-64 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-2 text-[var(--text)] shadow-2xl">
                       {([
                         { value: "classic", label: "التصميم الحالي", desc: "الهوية والمظهر المعتادان" },
-                        { value: "peak", label: "Atlas Peak الجديد", desc: "بطاقات ملونة وأقواس وزليج" },
+                        { value: "peak", label: "رمال الأطلس", desc: "رمل وعنبر وطين، بطاقات غير متماثلة" },
                       ] as const).map((option) => (
                         <button key={option.value} role="menuitemradio" aria-checked={design === option.value}
                           onClick={() => { setDesign(option.value); setDesignMenuOpen(false); }}
                           className={`flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-start transition ${design === option.value ? "bg-[var(--surface2)] ring-1 ring-[var(--gold)]" : "hover:bg-[var(--surface2)]"}`}>
                           <span className="flex shrink-0 -space-x-1" dir="ltr" aria-hidden="true">
-                            <span className={`h-5 w-5 rounded-full ring-2 ring-[var(--surface)] ${option.value === "peak" ? "bg-[#0E7A5E]" : "bg-[#0B2D4E]"}`} />
-                            <span className={`h-5 w-5 rounded-full ring-2 ring-[var(--surface)] ${option.value === "peak" ? "bg-[#E9B44C]" : "bg-[#C85A3C]"}`} />
+                            <span className={`h-5 w-5 rounded-full ring-2 ring-[var(--surface)] ${option.value === "peak" ? "bg-[#9A3F16]" : "bg-[#0B2D4E]"}`} />
+                            <span className={`h-5 w-5 rounded-full ring-2 ring-[var(--surface)] ${option.value === "peak" ? "bg-[#E39A22]" : "bg-[#C85A3C]"}`} />
                           </span>
                           <span className="min-w-0 flex-1">
                             <b className="block">{option.label}</b>
@@ -331,7 +342,8 @@ export function App() {
         {state.data && (
           <>
             {view === "home" && <HomeView level={level} data={state.data} go={go} openExercise={openExercise} startLevel={startLevel} goSection={goSection} />}
-            {view === "dashboard" && <DashboardView level={level} data={state.data} go={go} openExercise={openExercise} startLevel={startLevel} />}
+            {view === "dashboard" && <DashboardView level={level} data={state.data} lang={lang} go={(v: string) => go(v as View)} openExercise={openExercise} startLevel={startLevel} />}
+            {view === "space" && <SpaceView lang={lang} onAuth={() => go("auth")} />}
             {view === "level" && <LevelView level={level} data={state.data} go={go} startLevel={startLevel} goSection={goSection} />}
             {view === "section" && <SectionView key={`${level}-${sectionSel}`} level={level} section={sectionSel} data={state.data} go={go} openExercise={openExercise} onOpenSprechen={openSprechen} />}
             {view === "community" && <CommunityView onStart={startLevel} onPartner={() => go("partner")} />}
@@ -380,6 +392,7 @@ export function App() {
               <ul className="mt-3 space-y-2 font-bold">
                 <li><button onClick={() => go("dashboard")} className="hover:underline">لوحة الطالب والمسار اليومي</button></li>
                 <li><button onClick={() => go("partner")} className="hover:underline">ياسمين — شريك المحادثة</button></li>
+                <li><button onClick={() => go("space")} className="hover:underline">مساحة Sprechen مع صديق</button></li>
                 <li><button onClick={() => go("memo")} className="hover:underline">حزم الحفظ والمراجعة</button></li>
                 <li><button onClick={() => go("errors")} className="hover:underline">دفتر الأخطاء</button></li>
                 <li><button onClick={() => go("progress")} className="hover:underline">تقدّمي والجاهزية</button></li>
@@ -847,111 +860,6 @@ function sectionDoneCount(data: State, level: Level, section: Section): number {
   return EXERCISES.filter((e) => e.level === level && e.section === section && ids.has(e.id)).length;
 }
 
-function DashboardView({ level, data, go, openExercise, startLevel }: {
-  level: Level; data: State; go: (v: View) => void;
-  openExercise: (e: Exercise) => void; startLevel: (l: Level) => void;
-}) {
-  const writtenParts: { section: Section; max: number }[] = [
-    { section: "Lesen", max: 75 }, { section: "Sprachbausteine", max: 30 },
-    { section: "Hören", max: 75 }, { section: "Schreiben", max: 45 },
-  ];
-  const writtenEst = writtenParts.reduce((s, p) => s + (sectionEstimate(data, level, p.section, p.max) ?? 0), 0);
-  const oralEst = oralEstimate(data, level);
-  const started = data.attempts.some((a) => a.level === level);
-  const links: { view: View; label: string; desc: string; icon: typeof Home }[] = [
-    { view: "level", label: `مواد ${level} مرتبة`, desc: "الأقسام الخمسة بأجزائها وعدّاداتها", icon: MapIcon },
-    { view: "mock", label: "محاكاة الامتحان الكامل", desc: "300 نقطة بمؤقّتات حقيقية", icon: Timer },
-    { view: "partner", label: "ياسمين — شريك المحادثة", desc: "تكلّم بصوتك واحصل على تقييم /75", icon: MessagesSquare },
-    { view: "memo", label: "حزم الحفظ والمراجعة", desc: `حفظت ${memoStats(data).known} من 40 · ${memoStats(data).due} مستحقة اليوم`, icon: Brain },
-    { view: "errors", label: "دفتر الأخطاء", desc: `${data.errors.filter((e) => e.level === level && !e.mastered).length} خطأ ينتظر المراجعة`, icon: NotebookPen },
-    { view: "progress", label: "تقدّمي والجاهزية", desc: "الكتابي والشفهي مقابل خط 60٪", icon: TrendingUp },
-    { view: "diagnostic", label: "تشخيص المستوى", desc: "اختبار قصير يقدّر جاهزيتك", icon: Stethoscope },
-    { view: "redemittel", label: "Redemittel والمفردات", desc: "عبارات جاهزة ترفع نقاطك", icon: Sparkles },
-    { view: "coverage", label: "التغطية والمواد", desc: "شنو غطينا بالأرقام وشنو ناقص", icon: Library },
-    { view: "pdfs", label: "مكتبة PDF", desc: "ملفات امتحاناتك في مكان واحد", icon: FileText },
-    { view: "community", label: "المجتمع وواتساب", desc: "تعاون واستفسارات — المجموعة قريبًا", icon: Users },
-  ];
-  return (
-    <div className="pop-in peak-dashboard pt-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <Lion mood={started ? "encourage" : "welcome"} size={76} />
-        <div className="min-w-0 flex-1">
-          <h1 className="font-display text-2xl font-black sm:text-3xl">لوحة الطالب — {level}</h1>
-          <p className="font-bold text-[var(--dim)]">
-            {started
-              ? "مسارك اليومي وجاهزيتك وكل أدواتك في صفحة واحدة."
-              : "ابدأ بتشخيص قصير أو أول تمرين، وغادي تظهر جاهزيتك هنا."}
-          </p>
-        </div>
-        <div className="flex gap-2" role="group" aria-label="تبديل المستوى">
-          {(["B1", "B2"] as Level[]).map((l) => (
-            <button key={l} onClick={() => startLevel(l)} aria-pressed={level === l}
-              className={`rounded-full px-5 py-2.5 font-black ${level === l ? "bg-[var(--gold)] text-[#1e2a22]" : "border border-[var(--border)] bg-[var(--surface)]"}`}>
-              {l}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* الجاهزية 300 نقطة */}
-      <section className="peak-readiness zellige mt-5 rounded-[2rem] bg-[var(--panel)] p-5 text-[var(--panel-text)] shadow-xl sm:p-7">
-        <h2 className="font-display text-2xl font-black">جاهزيتك للامتحان — 300 نقطة</h2>
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <div className="rounded-3xl bg-white/10 p-4">
-            <div className="flex items-baseline justify-between">
-              <h3 className="font-black">الامتحان الكتابي</h3>
-              <span className="text-sm opacity-80" dir="ltr">225 Punkte · نجاح من 135</span>
-            </div>
-            <div className="relative mt-3 h-3 overflow-hidden rounded-full bg-black/30" dir="ltr">
-              <div className="h-full rounded-full bg-[var(--gold)] transition-all" style={{ width: `${Math.min(100, (writtenEst / 225) * 100)}%` }} />
-              <div className="absolute top-0 h-full w-0.5 bg-[#ff8a75]" style={{ left: "60%" }} />
-            </div>
-            <p className="mt-2 text-sm font-bold opacity-95">
-              {started ? `تقديرك من تدريباتك: ${Math.round(writtenEst * 10) / 10} / 225 — خاصك 135 على الأقل (60٪).` : "Lesen ‏75 + Sprachbausteine ‏30 + Hören ‏75 + Schreiben ‏45"}
-            </p>
-          </div>
-          <div className="rounded-3xl bg-white/10 p-4">
-            <div className="flex items-baseline justify-between">
-              <h3 className="font-black">الامتحان الشفهي Sprechen</h3>
-              <span className="text-sm opacity-80" dir="ltr">75 Punkte · نجاح من 45</span>
-            </div>
-            <div className="relative mt-3 h-3 overflow-hidden rounded-full bg-black/30" dir="ltr">
-              <div className="h-full rounded-full bg-[var(--terra-btn)] transition-all" style={{ width: `${Math.min(100, ((oralEst ?? 0) / 75) * 100)}%` }} />
-              <div className="absolute top-0 h-full w-0.5 bg-[#ff8a75]" style={{ left: "60%" }} />
-            </div>
-            <p className="mt-2 text-sm font-bold opacity-95">
-              {oralEst !== null ? `تقديرك الحالي: ${oralEst} / 75 — خاصك 45 على الأقل (60٪).` : "3 أجزاء مع شريك، 20 دقيقة تحضير. النجاح في الشفهي منفصل عن الكتابي!"}
-            </p>
-          </div>
-        </div>
-        {!data.personal && (
-          <p className="mt-3 text-sm font-bold text-[var(--gold)]">
-            راك كتتصفّح كزائر: التدريب خدام، لكن التقدّم ودفتر الأخطاء كيتسجّلو غير ملي تكون مسجّل الدخول.
-          </p>
-        )}
-      </section>
-
-      <DailyPath level={level} data={data} go={go} openExercise={openExercise} />
-
-      <h2 className="font-display mt-8 text-2xl font-black">أدواتك</h2>
-      <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        {links.map((l) => (
-          <button key={l.view + l.label} onClick={() => go(l.view)}
-            className="flex items-center gap-3 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 text-start shadow-sm transition hover:shadow-md">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--accent)] text-[var(--on-accent)]">
-              <l.icon size={21} />
-            </span>
-            <span className="min-w-0">
-              <b className="block">{l.label}</b>
-              <span className="block text-sm font-bold text-[var(--dim)]">{l.desc}</span>
-            </span>
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 const TEIL_AR: Record<string, string> = {
   "Lesen-1": "مطابقة العناوين مع النصوص القصيرة",
   "Lesen-2": "فهم نص طويل بالتفصيل",
@@ -1222,56 +1130,6 @@ function SectionView({ level, section, data, go, openExercise, onOpenSprechen }:
         </section>
       ))}
     </div>
-  );
-}
-
-function DailyPath({ level, data, go, openExercise }: {
-  level: Level; data: State; go: (v: View) => void; openExercise: (e: Exercise) => void;
-}) {
-  const today = new Date().toISOString().slice(0, 10);
-  const key = `daily-${level}-${today}`;
-  const [done, setDone] = useState<string[]>(() => {
-    try { return JSON.parse(localStorage.getItem(key) ?? "[]") as string[]; } catch { return []; }
-  });
-  const toggle = (id: string) => {
-    const next = done.includes(id) ? done.filter((d) => d !== id) : [...done, id];
-    setDone(next);
-    localStorage.setItem(key, JSON.stringify(next));
-  };
-  // أضعف قسم عند الطالب يتصدّر المسار
-  const sections: Section[] = ["Lesen", "Sprachbausteine", "Hören"];
-  const weakest = [...sections].sort((a, b) => (bestFor(data, level, a) ?? -1) - (bestFor(data, level, b) ?? -1))[0] ?? "Lesen";
-  const weakEx = EXERCISES.find((e) => e.level === level && e.section === weakest);
-  const tasks = [
-    { id: "weak", label: `تمرين ${weakest} — أضعف قسم عندك دابا`, action: () => weakEx && openExercise(weakEx) },
-    { id: "write", label: "إيميل Schreiben واحد مع التصحيح", action: () => go("schreiben") },
-    { id: "speak", label: "محادثة مع شريك Sprechen الذكي — 5 دقائق بصوتك", action: () => go("partner") },
-    { id: "vocab", label: "10 عبارات Redemittel جديدة", action: () => go("redemittel") },
-    { id: "errors", label: "مراجعة 5 أخطاء من دفتر الأخطاء", action: () => go("errors") },
-    ...(level === "B1" ? [{ id: "memo", label: "مراجعة حزم الحفظ المستحقة اليوم", action: () => go("memo") }] : []),
-  ];
-  return (
-    <section className="mt-6 rounded-[2rem] border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-7">
-      <h2 className="flex items-center gap-2 text-2xl font-black">
-        <CalendarCheck className="text-[var(--terra)]" /> مسارك اليومي — {level}
-      </h2>
-      <p className="mt-1 text-[var(--dim)]">مهام قصيرة كل نهار أحسن من جلسة طويلة مرة في الأسبوع. علّم على اللي كمّلتي.</p>
-      <ul className="mt-4 space-y-2">
-        {tasks.map((t) => (
-          <li key={t.id} className="flex items-center gap-3 rounded-2xl bg-[var(--surface2)] p-3">
-            <input type="checkbox" checked={done.includes(t.id)} onChange={() => toggle(t.id)}
-              aria-label={`إتمام: ${t.label}`} className="h-6 w-6 shrink-0 accent-[#14532d]" />
-            <span className={`flex-1 font-bold ${done.includes(t.id) ? "line-through opacity-60" : ""}`}>{t.label}</span>
-            <button onClick={t.action} className="flex items-center gap-1 rounded-full bg-[var(--accent)] px-4 py-1.5 text-sm font-bold text-[var(--on-accent)]">
-              ابدأ <ChevronLeft size={16} />
-            </button>
-          </li>
-        ))}
-      </ul>
-      {done.length === tasks.length && (
-        <div className="mt-4"><LionBubble mood="celebrate" size={90} line="كمّلتي مسار اليوم كامل! أطلس فخور بيك. غدًا نكملو." /></div>
-      )}
-    </section>
   );
 }
 
@@ -2033,7 +1891,7 @@ function TrainView({ level, data, openExercise, go }: {
         const Icon = SECTION_ICON[section];
         return (
           <section key={section} className="mt-6">
-            <h2 className="flex items-center gap-2 text-xl font-black">
+            <h2 className="flex flex-wrap items-center gap-2 text-xl font-black">
               <span className="flex h-9 w-9 items-center justify-center rounded-xl text-white shadow" style={{ background: SECTION_COLOR[section] }}><Icon size={18} /></span>
               <span dir="ltr">{section}</span> · {SECTION_AR[section]}
               <span className="text-sm font-bold text-[var(--terra)]">{EXAM.sections.find((s) => s.name === section)?.points} نقطة</span>

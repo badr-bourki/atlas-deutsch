@@ -165,3 +165,62 @@ create policy pdfs_own_insert on storage.objects for insert
   with check (bucket_id = 'pdfs' and (storage.foldername(name))[1] = auth.uid()::text);
 create policy pdfs_own_delete on storage.objects for delete
   using (bucket_id = 'pdfs' and (storage.foldername(name))[1] = auth.uid()::text);
+
+-- ============================================================
+-- «مساحة» Sprechen — جداول اختيارية للتدقيق فقط (idempotent)
+-- ============================================================
+-- الميزة تعمل كاملة بـ Supabase Realtime فقط (broadcast + presence على قناة
+-- مشتقة من رمز دعوة عشوائي من 80 بت) ولا تحتاج أي جدول: الإشارات والمزامنة
+-- والمؤقّت والأدوار تمرّ عبر القناة، والصوت WebRTC مباشر بين الجهازين ولا
+-- يُسجَّل. هذه الجداول اختيارية تمامًا:
+--   * space_rooms: سجل تدقيق اختياري للمساحات المنشأة (التطبيق الحالي لا
+--     يكتب فيه؛ إن فُعّل لاحقًا يُحفظ تجزئة الرمز فقط لا الرمز نفسه).
+--   * space_reports: إبلاغات الطلاب عن شركائهم. التطبيق يحاول الكتابة هنا
+--     best-effort؛ إن لم يوجد الجدول يبقى الإبلاغ محليًا على جهاز الطالب
+--     ولا تنكسر الميزة.
+-- ملاحظة أمان صادقة: قناة Realtime الحالية عامة (غير private) لأن تفعيل
+-- القنوات الخاصة يتطلب سياسات على realtime.messages. الحماية العملية هي
+-- سرّية الرمز الطويل + بوابة تسجيل الدخول في الواجهة؛ من يعرف الرمز يستطيع
+-- نظريًا الاشتراك في القناة. لا تُحفظ أي بيانات مكالمة هنا.
+
+create table if not exists public.space_rooms (
+  id uuid primary key default gen_random_uuid(),
+  code_hash text not null unique,
+  host_id uuid not null references auth.users (id) on delete cascade,
+  level text not null default 'B1' check (level in ('B1', 'B2')),
+  teil int not null default 1 check (teil in (1, 2, 3)),
+  created_at timestamptz not null default now(),
+  expires_at timestamptz
+);
+create index if not exists space_rooms_host_idx on public.space_rooms (host_id, created_at desc);
+
+create table if not exists public.space_reports (
+  id bigint generated always as identity primary key,
+  reporter_id uuid not null references auth.users (id) on delete cascade,
+  reported_user_id uuid references auth.users (id) on delete set null,
+  reason text not null default '',
+  details text not null default '',
+  created_at timestamptz not null default now()
+);
+create index if not exists space_reports_reporter_idx on public.space_reports (reporter_id, id desc);
+create index if not exists space_reports_reported_idx on public.space_reports (reported_user_id, id desc);
+
+alter table public.space_rooms enable row level security;
+alter table public.space_reports enable row level security;
+
+-- المضيف يدير سجلات مساحاته فقط
+drop policy if exists space_rooms_own_select on public.space_rooms;
+drop policy if exists space_rooms_own_insert on public.space_rooms;
+drop policy if exists space_rooms_own_update on public.space_rooms;
+drop policy if exists space_rooms_own_delete on public.space_rooms;
+create policy space_rooms_own_select on public.space_rooms for select using (auth.uid() = host_id);
+create policy space_rooms_own_insert on public.space_rooms for insert with check (auth.uid() = host_id);
+create policy space_rooms_own_update on public.space_rooms for update using (auth.uid() = host_id) with check (auth.uid() = host_id);
+create policy space_rooms_own_delete on public.space_rooms for delete using (auth.uid() = host_id);
+
+-- الطالب يُبلغ باسمه ويرى إبلاغاته فقط؛ مراجعة الإدارة عبر service role.
+-- لا سياسات update/delete للطالب حتى لا يعبث بالإبلاغ بعد إرساله.
+drop policy if exists space_reports_own_select on public.space_reports;
+drop policy if exists space_reports_own_insert on public.space_reports;
+create policy space_reports_own_select on public.space_reports for select using (auth.uid() = reporter_id);
+create policy space_reports_own_insert on public.space_reports for insert with check (auth.uid() = reporter_id);

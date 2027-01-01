@@ -1,0 +1,1120 @@
+// «مساحة» Sprechen: مكالمة صوتية (وفيديو اختياري) بين طالبين مسجّلين،
+// مع نفس بطاقة Sprechen ومؤقّت وتبادل أدوار متزامنة.
+//
+// التصميم: Supabase Realtime فقط (broadcast + presence) على قناة مشتقة من
+// رمز دعوة عشوائي طويل (16 رمزًا من أبجدية 32 = 80 بت). لا جداول مطلوبة:
+// جداول space_rooms / space_reports في supabase/schema.sql اختيارية للتدقيق،
+// والإبلاغ يحاول الكتابة فيها best-effort ولا يعتمد عليها.
+// لا تسجيل للمكالمة إطلاقًا: الصوت يمرّ مباشرة بين الجهازين (WebRTC P2P).
+// ICE: خوادم STUN عامة فقط، بلا TURN — بعض الشبكات الصارمة (NAT متماثل /
+// جدران شركات) قد تمنع الاتصال المباشر، وعندها تظهر رسالة واضحة.
+//
+// الدمج (المنسّق): <SpaceView lang={lang} onAuth={...} /> داخل view باسم
+// "space"؛ رابط الدعوة ?view=space&room=CODE ويقرأ المكوّن room من URL بنفسه.
+
+import { useEffect, useRef, useState } from "react";
+import {
+  ArrowRightLeft, Ban, Check, Copy, Flag, Link2, LogIn, Mic, MicOff,
+  Pause, PhoneOff, Play, RotateCcw, Shuffle, Timer, Users, Video, VideoOff,
+} from "lucide-react";
+import type { RealtimeChannel, User } from "@supabase/supabase-js";
+import { currentUser, supabase, supabaseConfigured } from "./supabase";
+import { SPEAKING_CARDS, type Level, type SpeakingCard } from "./content";
+
+export type SpaceLang = "ar" | "de";
+
+export interface SpaceProps {
+  /** لغة الواجهة. في وضع de لا تظهر أي عربية في نصوص الواجهة. */
+  lang?: SpaceLang;
+  /** يُستدعى عندما يحتاج الزائر إلى تسجيل الدخول. */
+  onAuth?: () => void;
+  /** رمز دعوة اختياري من المنسّق؛ وإلا يُقرأ من ?room= في URL. */
+  initialRoomCode?: string;
+}
+
+// ---------- رمز الدعوة (دوال نقية قابلة للاختبار) ----------
+// أبجدية Crockford Base32 بلا أحرف ملتبسة (I/L/O/U): 16 رمزًا = 80 بت عشوائية.
+const CODE_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+export const ROOM_CODE_LENGTH = 16;
+
+export function generateRoomCode(): string {
+  const bytes = new Uint8Array(ROOM_CODE_LENGTH);
+  crypto.getRandomValues(bytes);
+  let code = "";
+  for (const b of bytes) code += CODE_ALPHABET[b % 32];
+  return code;
+}
+
+/** يقبل الرمز مع شرطات/مسافات أو بأحرف صغيرة، ويعيد الصيغة القانونية أو "". */
+export function normalizeRoomCode(raw: string): string {
+  const cleaned = raw.toUpperCase().replace(/[^0-9A-Z]/g, "");
+  return isValidRoomCode(cleaned) ? cleaned : "";
+}
+
+export function isValidRoomCode(code: string): boolean {
+  return code.length === ROOM_CODE_LENGTH && [...code].every((c) => CODE_ALPHABET.includes(c));
+}
+
+export function formatRoomCode(code: string): string {
+  return code.replace(/(.{4})(?=.)/g, "$1-");
+}
+
+/** اسم قناة Realtime مشتق من الرمز: معرفة الرمز = معرفة القناة، لذا هو سرّ. */
+export function roomChannelName(code: string): string {
+  return `atlas-space:${code}`;
+}
+
+export function inviteLink(code: string): string {
+  if (typeof window === "undefined") return `?view=space&room=${code}`;
+  return `${window.location.origin}${window.location.pathname}?view=space&room=${code}`;
+}
+
+export function cardsFor(level: Level, teil: number): SpeakingCard[] {
+  return SPEAKING_CARDS.filter((c) => c.level === level && c.teil === teil);
+}
+
+export function pickRandomCard(level: Level, teil: number, excludeId?: string): SpeakingCard | null {
+  const pool = cardsFor(level, teil);
+  if (pool.length === 0) return null;
+  const choices = pool.length > 1 ? pool.filter((c) => c.id !== excludeId) : pool;
+  return choices[Math.floor(Math.random() * choices.length)] ?? choices[0] ?? null;
+}
+
+// ---------- النصوص ----------
+const STR = {
+  ar: {
+    title: "مساحة Sprechen",
+    subtitle: "تدرّب على المحادثة مع صديق: نفس البطاقة، مؤقّت واحد، وتبادل أدوار.",
+    noRecording: "لا تُسجَّل المكالمة أبدًا",
+    loading: "جارٍ التحقق من تسجيل الدخول…",
+    guestTitle: "المساحة للطلاب المسجّلين فقط",
+    guestBody: "سجّل الدخول أولًا، ثم أنشئ مساحة وادعُ صديقك برمز، أو ادخل برمز وصلك من صديق.",
+    guestInvite: "وصلك رابط دعوة إلى مساحة. سجّل الدخول ثم اضغط «ادخل المساحة».",
+    login: "تسجيل الدخول / إنشاء حساب",
+    notConfigured: "خدمة الحسابات غير مضبوطة في هذه النسخة، لذا المساحة غير متاحة الآن.",
+    createTitle: "أنشئ مساحة جديدة",
+    level: "المستوى",
+    teil: "الجزء (Teil)",
+    create: "أنشئ المساحة",
+    joinTitle: "ادخل برمز دعوة",
+    joinPlaceholder: "XXXX-XXXX-XXXX-XXXX",
+    join: "ادخل المساحة",
+    inviteReady: "عندك دعوة جاهزة بالرمز أدناه — اضغط «ادخل المساحة» عندما تكون جاهزًا (سيُطلب إذن الميكروفون).",
+    badCode: "الرمز غير صحيح: يجب أن يكون 16 حرفًا/رقمًا كما وصلك بالضبط.",
+    privacyNote: "شارك الرمز فقط مع شخص تثق به: من يعرف الرمز يستطيع دخول المساحة. الصوت يمرّ مباشرة بين الجهازين ولا يُسجَّل ولا يُحفظ عندنا.",
+    stunNote: "الاتصال مباشر بين الجهازين (STUN فقط، بلا خادم TURN): في بعض الشبكات الصارمة قد لا ينجح الاتصال — جرّب شبكة أخرى عندها.",
+    micTitle: "لم نستطع استعمال الميكروفون",
+    micDenied: "رُفض إذن الميكروفون أو لا يوجد ميكروفون. فعّل الإذن من إعدادات المتصفح (أيقونة القفل بجانب العنوان) ثم أعد المحاولة، أو ادخل للاستماع فقط.",
+    micRetry: "أعد طلب الميكروفون",
+    listenOnly: "ادخل للاستماع فقط",
+    cancel: "إلغاء",
+    listenOnlyNote: "أنت في وضع الاستماع فقط: تسمع شريكك ولا يسمعك.",
+    roomCode: "رمز المساحة",
+    copyLink: "انسخ رابط الدعوة",
+    copyCode: "انسخ الرمز",
+    copied: "نُسخ ✓",
+    waiting: "في انتظار شريكك… أرسل له الرابط أو الرمز. إذا طال الانتظار، تأكد أن الرمز صحيح وأن صديقك سجّل الدخول وفتح الرابط.",
+    connecting: "وصل شريكك، جارٍ إنشاء الاتصال الصوتي…",
+    connected: "متصل — تكلّما!",
+    reconnecting: "انقطع الاتصال مؤقتًا، نحاول إعادة الوصل…",
+    connFailed: "تعذّر الاتصال المباشر بين الجهازين. هذا يحدث في بعض الشبكات الصارمة لأننا نستعمل STUN فقط بلا TURN. جرّبا شبكة أخرى (مثلًا بيانات الهاتف بدل Wi-Fi العمل) ثم أعيدا الدخول.",
+    peerLeft: "غادر شريكك أو انقطع اتصاله. المساحة ما تزال مفتوحة: يمكنه العودة بنفس الرابط، أو أنهِ الجلسة.",
+    youAreHostNow: "أصبحت أنت المضيف الآن: تستطيع تغيير الموضوع والمؤقّت.",
+    roomFull: "هذه المساحة ممتلئة (طالبان كحد أقصى). اطلب رمز مساحة جديدة.",
+    realtimeError: "تعذّر الاتصال بخدمة المزامنة (Realtime). تحقق من الإنترنت ثم أعد المحاولة.",
+    you: "أنت",
+    partner: "الشريك",
+    host: "المضيف",
+    yourTurn: "دورك في الكلام",
+    partnerTurn: "دور شريكك في الكلام",
+    passTurn: "مرّر الدور لشريكي",
+    takeTurn: "خذ الدور",
+    mute: "اكتم الميكروفون",
+    unmute: "ألغِ الكتم",
+    muted: "مكتوم",
+    videoOn: "شغّل الكاميرا",
+    videoOff: "أطفئ الكاميرا",
+    cameraDenied: "رُفض إذن الكاميرا أو لا توجد كاميرا. الصوت يستمر عاديًا.",
+    end: "أنهِ الجلسة",
+    ended: "انتهت الجلسة. شكرًا لكما!",
+    backToLobby: "عودة إلى المساحة",
+    tapToHear: "اضغط لسماع شريكك",
+    cardTitle: "بطاقة Sprechen",
+    noCardYet: "في انتظار أن يختار المضيف الموضوع…",
+    newTopic: "موضوع جديد",
+    chooseCard: "اختر بطاقة",
+    hostChooses: "المضيف يختار الموضوع، وستراه هنا فورًا.",
+    prep: "تحضير",
+    speak: "كلام",
+    minutes: "دقائق",
+    points: "نقطة",
+    helpPoints: "نقاط تساعدك",
+    redemittel: "عبارات مفيدة (Redemittel)",
+    timer: "المؤقّت",
+    timerStart: "ابدأ",
+    timerPause: "إيقاف مؤقت",
+    timerReset: "تصفير",
+    timerHostOnly: "المضيف يتحكم في المؤقّت.",
+    timeUp: "انتهى الوقت!",
+    report: "إبلاغ",
+    block: "حظر",
+    reportTitle: "الإبلاغ عن الشريك",
+    reportReason: "السبب",
+    reasons: ["إساءة أو ألفاظ غير لائقة", "سلوك مزعج متكرر", "محتوى غير مناسب", "سبب آخر"],
+    reportDetails: "تفاصيل إضافية (اختياري)",
+    reportSend: "أرسل الإبلاغ",
+    reportDone: "شكرًا، حُفظ إبلاغك. إذا لم تكن جداول الإبلاغ مفعّلة في الخادم، يبقى الإبلاغ على جهازك فقط. يمكنك أيضًا حظر هذا الطالب وإنهاء الجلسة.",
+    confirmBlock: "حظر هذا الطالب على جهازك وإنهاء الجلسة الآن؟ لن تستطيعا الدخول معًا في مساحة من هذا الجهاز بعدها.",
+    blockedDone: "حُظر هذا الطالب على جهازك وأُنهيت الجلسة.",
+    blockedPeer: "هذا الطالب محظور على جهازك، لذا أُغلقت المساحة.",
+    peerMuted: "شريكك كاتم الميكروفون",
+    peerVideoOff: "كاميرا الشريك مطفأة",
+  },
+  de: {
+    title: "Sprechen-Space",
+    subtitle: "Übe das Sprechen mit einem Partner: dieselbe Karte, ein Timer, abwechselnd sprechen.",
+    noRecording: "Das Gespräch wird nie aufgezeichnet",
+    loading: "Anmeldung wird geprüft …",
+    guestTitle: "Der Space ist nur für angemeldete Schüler",
+    guestBody: "Melde dich zuerst an. Dann kannst du einen Space erstellen und einen Freund mit einem Code einladen oder mit einem Code beitreten.",
+    guestInvite: "Du hast einen Einladungslink erhalten. Melde dich an und tippe dann auf „Space betreten“.",
+    login: "Anmelden / Konto erstellen",
+    notConfigured: "Der Kontodienst ist in dieser Version nicht eingerichtet, der Space ist daher nicht verfügbar.",
+    createTitle: "Neuen Space erstellen",
+    level: "Niveau",
+    teil: "Teil",
+    create: "Space erstellen",
+    joinTitle: "Mit Einladungscode beitreten",
+    joinPlaceholder: "XXXX-XXXX-XXXX-XXXX",
+    join: "Space betreten",
+    inviteReady: "Deine Einladung ist bereit (Code unten). Tippe auf „Space betreten“, wenn du bereit bist (das Mikrofon wird abgefragt).",
+    badCode: "Der Code ist ungültig: Er muss genau 16 Zeichen haben, so wie du ihn erhalten hast.",
+    privacyNote: "Teile den Code nur mit einer Person, der du vertraust: Wer den Code kennt, kann den Space betreten. Der Ton geht direkt zwischen den Geräten und wird nicht aufgezeichnet oder gespeichert.",
+    stunNote: "Die Verbindung ist direkt zwischen den Geräten (nur STUN, kein TURN-Server): In manchen strengen Netzwerken kann sie scheitern – versuche dann ein anderes Netzwerk.",
+    micTitle: "Das Mikrofon konnte nicht verwendet werden",
+    micDenied: "Die Mikrofon-Erlaubnis wurde abgelehnt oder es gibt kein Mikrofon. Erlaube es in den Browser-Einstellungen (Schloss-Symbol neben der Adresse) und versuche es erneut, oder tritt nur zum Zuhören bei.",
+    micRetry: "Mikrofon erneut anfragen",
+    listenOnly: "Nur zum Zuhören beitreten",
+    cancel: "Abbrechen",
+    listenOnlyNote: "Du bist im Zuhör-Modus: Du hörst deinen Partner, er hört dich nicht.",
+    roomCode: "Space-Code",
+    copyLink: "Einladungslink kopieren",
+    copyCode: "Code kopieren",
+    copied: "Kopiert ✓",
+    waiting: "Warten auf deinen Partner … Sende ihm den Link oder den Code. Wenn es lange dauert, prüfe, ob der Code stimmt und dein Freund angemeldet ist und den Link geöffnet hat.",
+    connecting: "Dein Partner ist da, die Tonverbindung wird aufgebaut …",
+    connected: "Verbunden – sprecht los!",
+    reconnecting: "Die Verbindung ist kurz unterbrochen, wir versuchen es erneut …",
+    connFailed: "Die direkte Verbindung zwischen den Geräten ist gescheitert. Das passiert in manchen strengen Netzwerken, weil wir nur STUN ohne TURN nutzen. Versucht ein anderes Netzwerk (z. B. mobile Daten statt Firmen-WLAN) und tretet erneut bei.",
+    peerLeft: "Dein Partner hat den Space verlassen oder die Verbindung verloren. Der Space bleibt offen: Er kann mit demselben Link zurückkommen, oder du beendest die Sitzung.",
+    youAreHostNow: "Du bist jetzt der Host: Du kannst Thema und Timer ändern.",
+    roomFull: "Dieser Space ist voll (maximal zwei Schüler). Bitte um einen neuen Space-Code.",
+    realtimeError: "Die Verbindung zum Synchronisationsdienst (Realtime) ist gescheitert. Prüfe dein Internet und versuche es erneut.",
+    you: "Du",
+    partner: "Partner",
+    host: "Host",
+    yourTurn: "Du bist dran mit Sprechen",
+    partnerTurn: "Dein Partner ist dran",
+    passTurn: "Zug an Partner geben",
+    takeTurn: "Zug übernehmen",
+    mute: "Mikrofon stummschalten",
+    unmute: "Stummschaltung aufheben",
+    muted: "Stumm",
+    videoOn: "Kamera einschalten",
+    videoOff: "Kamera ausschalten",
+    cameraDenied: "Die Kamera-Erlaubnis wurde abgelehnt oder es gibt keine Kamera. Der Ton läuft normal weiter.",
+    end: "Sitzung beenden",
+    ended: "Die Sitzung ist beendet. Danke euch beiden!",
+    backToLobby: "Zurück zum Space",
+    tapToHear: "Tippen, um den Partner zu hören",
+    cardTitle: "Sprechen-Karte",
+    noCardYet: "Warten, bis der Host ein Thema wählt …",
+    newTopic: "Neues Thema",
+    chooseCard: "Karte wählen",
+    hostChooses: "Der Host wählt das Thema, du siehst es hier sofort.",
+    prep: "Vorbereitung",
+    speak: "Sprechen",
+    minutes: "Minuten",
+    points: "Punkte",
+    helpPoints: "Hilfspunkte",
+    redemittel: "Redemittel",
+    timer: "Timer",
+    timerStart: "Start",
+    timerPause: "Pause",
+    timerReset: "Zurücksetzen",
+    timerHostOnly: "Der Host steuert den Timer.",
+    timeUp: "Die Zeit ist um!",
+    report: "Melden",
+    block: "Blockieren",
+    reportTitle: "Partner melden",
+    reportReason: "Grund",
+    reasons: ["Beleidigungen oder unangemessene Sprache", "Wiederholt störendes Verhalten", "Unangemessener Inhalt", "Anderer Grund"],
+    reportDetails: "Weitere Details (optional)",
+    reportSend: "Meldung senden",
+    reportDone: "Danke, deine Meldung wurde gespeichert. Wenn die Meldetabellen auf dem Server nicht aktiviert sind, bleibt die Meldung nur auf deinem Gerät. Du kannst diesen Schüler auch blockieren und die Sitzung beenden.",
+    confirmBlock: "Diesen Schüler auf deinem Gerät blockieren und die Sitzung jetzt beenden? Ihr könnt danach von diesem Gerät aus keinen gemeinsamen Space mehr betreten.",
+    blockedDone: "Dieser Schüler wurde auf deinem Gerät blockiert und die Sitzung beendet.",
+    blockedPeer: "Dieser Schüler ist auf deinem Gerät blockiert, der Space wurde daher geschlossen.",
+    peerMuted: "Dein Partner ist stummgeschaltet",
+    peerVideoOff: "Kamera des Partners ist aus",
+  },
+} as const;
+
+type Phase = "idle" | "joining" | "waiting" | "connecting" | "connected" | "ended";
+interface PeerInfo { peerId: string; userId: string; name: string; role: "host" | "guest"; joinedAt: number }
+interface TimerState { durationSec: number; startedAt: number | null; accumulatedSec: number; running: boolean }
+interface SyncPayload {
+  from: string; level: Level; teil: number; cardId: string | null;
+  timer: TimerState; turnPeerId: string | null; sentAt: number;
+}
+interface PendingJoin { mode: "create" | "join"; code: string; level: Level; teil: number }
+
+const ICE_SERVERS: RTCIceServer[] = [
+  { urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] },
+  { urls: "stun:stun.cloudflare.com:3478" },
+];
+const BLOCKED_KEY = "atlas-space-blocked";
+const REPORTS_KEY = "atlas-space-reports";
+
+function loadBlocked(): string[] {
+  try {
+    const raw = localStorage.getItem(BLOCKED_KEY);
+    const parsed: unknown = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === "string") : [];
+  } catch { return []; }
+}
+function fmtTime(sec: number): string {
+  const s = Math.max(0, Math.floor(Math.abs(sec)));
+  return `${sec < 0 ? "+" : ""}${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+}
+function displayName(user: User): string {
+  const meta = user.user_metadata as Record<string, unknown> | undefined;
+  const name = meta?.full_name ?? meta?.name;
+  if (typeof name === "string" && name.trim()) return name.trim().slice(0, 40);
+  return (user.email?.split("@")[0] ?? "Student").slice(0, 40);
+}
+
+export function SpaceView({ lang = "ar", onAuth, initialRoomCode }: SpaceProps) {
+  const t = STR[lang];
+  const dir = lang === "ar" ? "rtl" : "ltr";
+
+  const [user, setUser] = useState<User | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
+  const [level, setLevel] = useState<Level>("B1");
+  const [teil, setTeil] = useState(1);
+  const [joinInput, setJoinInput] = useState("");
+  const [hasInvite, setHasInvite] = useState(false);
+  const [phase, setPhase] = useState<Phase>("idle");
+  const [roomCode, setRoomCode] = useState("");
+  const [isHost, setIsHost] = useState(false);
+  const [peer, setPeer] = useState<PeerInfo | null>(null);
+  const [cardId, setCardId] = useState<string | null>(null);
+  const [timer, setTimer] = useState<TimerState>({ durationSec: 300, startedAt: null, accumulatedSec: 0, running: false });
+  const [turnPeerId, setTurnPeerId] = useState<string | null>(null);
+  const [muted, setMuted] = useState(false);
+  const [videoOn, setVideoOn] = useState(false);
+  const [listenOnly, setListenOnly] = useState(false);
+  const [remoteMuted, setRemoteMuted] = useState(false);
+  const [remoteVideoOn, setRemoteVideoOn] = useState(false);
+  const [localStream, setLocalStream] = useState<MediaStream | null>(null);
+  const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+  const [micError, setMicError] = useState(false);
+  const [copied, setCopied] = useState<"link" | "code" | null>(null);
+  const [needAudioTap, setNeedAudioTap] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportReason, setReportReason] = useState(0);
+  const [reportDetails, setReportDetails] = useState("");
+  const [reportDone, setReportDone] = useState(false);
+  const [, setTick] = useState(0);
+
+  // مراجع للحالة داخل معالجات القناة/WebRTC حتى لا تلتقط قيمًا قديمة
+  const peerIdRef = useRef(
+    typeof crypto !== "undefined" && "randomUUID" in crypto
+      ? crypto.randomUUID()
+      : generateRoomCode() + generateRoomCode(),
+  );
+  const userRef = useRef<User | null>(null);
+  const phaseRef = useRef<Phase>("idle");
+  const isHostRef = useRef(false);
+  const peerRef = useRef<PeerInfo | null>(null);
+  const channelRef = useRef<RealtimeChannel | null>(null);
+  const pcRef = useRef<RTCPeerConnection | null>(null);
+  const localStreamRef = useRef<MediaStream | null>(null);
+  const pendingRef = useRef<PendingJoin | null>(null);
+  const joinedAtRef = useRef(0);
+  const politeRef = useRef(true);
+  const makingOfferRef = useRef(false);
+  const ignoreOfferRef = useRef(false);
+  const candidateQueueRef = useRef<RTCIceCandidateInit[]>([]);
+  const clockOffsetRef = useRef(0); // فرق ساعة المضيف عن ساعتنا (للمؤقّت)
+  const syncRef = useRef({ level: "B1" as Level, teil: 1, cardId: null as string | null, timer, turnPeerId: null as string | null });
+  const remoteAudioRef = useRef<HTMLAudioElement | null>(null);
+  const remoteVideoRef = useRef<HTMLVideoElement | null>(null);
+  const localVideoRef = useRef<HTMLVideoElement | null>(null);
+
+  const card = cardId ? SPEAKING_CARDS.find((c) => c.id === cardId) ?? null : null;
+  const inRoom = phase === "joining" || phase === "waiting" || phase === "connecting" || phase === "connected";
+
+  function setPhaseBoth(p: Phase) { phaseRef.current = p; setPhase(p); }
+  function setHostBoth(h: boolean) { isHostRef.current = h; setIsHost(h); }
+  function setPeerBoth(p: PeerInfo | null) { peerRef.current = p; setPeer(p); }
+
+  // ----- المصادقة + رمز الدعوة من URL -----
+  useEffect(() => {
+    let alive = true;
+    void currentUser().then((u) => {
+      if (!alive) return;
+      userRef.current = u; setUser(u); setAuthChecked(true);
+    });
+    const sub = supabase?.auth.onAuthStateChange((_e, session) => {
+      userRef.current = session?.user ?? null;
+      setUser(session?.user ?? null); setAuthChecked(true);
+    });
+    const fromUrl = initialRoomCode
+      ?? (typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("room") ?? "" : "");
+    const code = normalizeRoomCode(fromUrl);
+    if (code) { setJoinInput(formatRoomCode(code)); setHasInvite(true); }
+    return () => { alive = false; sub?.data.subscription.unsubscribe(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // نبضة المؤقّت
+  useEffect(() => {
+    if (!timer.running) return;
+    const id = window.setInterval(() => setTick((n) => n + 1), 250);
+    return () => window.clearInterval(id);
+  }, [timer.running]);
+
+  // ربط البث بالعناصر
+  useEffect(() => {
+    if (remoteAudioRef.current && remoteStream) {
+      remoteAudioRef.current.srcObject = remoteStream;
+      remoteAudioRef.current.play().then(() => setNeedAudioTap(false)).catch(() => setNeedAudioTap(true));
+    }
+    if (remoteVideoRef.current && remoteStream) remoteVideoRef.current.srcObject = remoteStream;
+  }, [remoteStream, remoteVideoOn]);
+  useEffect(() => {
+    if (localVideoRef.current && localStream) localVideoRef.current.srcObject = localStream;
+  }, [localStream, videoOn]);
+
+  // تنظيف عند مغادرة الصفحة/المكوّن
+  useEffect(() => () => { teardown(true); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ----- بثّ ومزامنة -----
+  function broadcast(event: string, payload: Record<string, unknown>) {
+    void channelRef.current?.send({ type: "broadcast", event, payload: { from: peerIdRef.current, ...payload } });
+  }
+  function broadcastSync() {
+    if (!isHostRef.current) return;
+    const s = syncRef.current;
+    broadcast("sync", { level: s.level, teil: s.teil, cardId: s.cardId, timer: s.timer, turnPeerId: s.turnPeerId, sentAt: Date.now() } satisfies Omit<SyncPayload, "from">);
+  }
+  function applySync(p: SyncPayload) {
+    clockOffsetRef.current = p.sentAt - Date.now();
+    syncRef.current = { level: p.level, teil: p.teil, cardId: p.cardId, timer: p.timer, turnPeerId: p.turnPeerId };
+    setLevel(p.level); setTeil(p.teil); setCardId(p.cardId); setTimer(p.timer); setTurnPeerId(p.turnPeerId);
+  }
+  /** تحديث حالة المضيف (بطاقة/مؤقّت/دور) وبثّها. */
+  function hostUpdate(partial: Partial<typeof syncRef.current>) {
+    syncRef.current = { ...syncRef.current, ...partial };
+    const s = syncRef.current;
+    setLevel(s.level); setTeil(s.teil); setCardId(s.cardId); setTimer(s.timer); setTurnPeerId(s.turnPeerId);
+    broadcastSync();
+  }
+  function setCardAndResetTimer(c: SpeakingCard | null) {
+    hostUpdate({
+      cardId: c?.id ?? null,
+      timer: { durationSec: (c?.speakMinutes ?? 5) * 60, startedAt: null, accumulatedSec: 0, running: false },
+    });
+  }
+
+  // ----- WebRTC (perfect negotiation) -----
+  function closePeerConnection() {
+    if (pcRef.current) {
+      pcRef.current.onicecandidate = null;
+      pcRef.current.ontrack = null;
+      pcRef.current.onnegotiationneeded = null;
+      pcRef.current.onconnectionstatechange = null;
+      pcRef.current.close();
+      pcRef.current = null;
+    }
+    candidateQueueRef.current = [];
+    setRemoteStream(null); setRemoteMuted(false); setRemoteVideoOn(false);
+  }
+
+  function setupPeerConnection() {
+    closePeerConnection();
+    const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+    pcRef.current = pc;
+    const remote = new MediaStream();
+    setRemoteStream(remote);
+
+    localStreamRef.current?.getTracks().forEach((track) => pc.addTrack(track, localStreamRef.current as MediaStream));
+
+    pc.ontrack = (e) => {
+      e.streams[0]?.getTracks().forEach((track) => {
+        if (!remote.getTracks().includes(track)) remote.addTrack(track);
+      });
+      if (!remote.getTracks().includes(e.track)) remote.addTrack(e.track);
+      setRemoteStream(new MediaStream(remote.getTracks()));
+      if (e.track.kind === "video") {
+        setRemoteVideoOn(!e.track.muted);
+        e.track.onmute = () => setRemoteVideoOn(false);
+        e.track.onunmute = () => setRemoteVideoOn(true);
+        e.track.onended = () => setRemoteVideoOn(false);
+      }
+    };
+    pc.onicecandidate = ({ candidate }) => {
+      if (candidate) broadcast("signal", { to: peerRef.current?.peerId, candidate: candidate.toJSON() });
+    };
+    pc.onnegotiationneeded = async () => {
+      try {
+        makingOfferRef.current = true;
+        await pc.setLocalDescription();
+        broadcast("signal", { to: peerRef.current?.peerId, description: pc.localDescription?.toJSON() });
+      } catch { /* إعادة التفاوض التالية ستصلح */ } finally { makingOfferRef.current = false; }
+    };
+    pc.onconnectionstatechange = () => {
+      if (pcRef.current !== pc) return;
+      if (pc.connectionState === "connected") { setPhaseBoth("connected"); setNotice(""); setError(""); }
+      else if (pc.connectionState === "disconnected") {
+        setNotice(t.reconnecting);
+        if (isHostRef.current) { try { pc.restartIce(); } catch { /* ignore */ } }
+      } else if (pc.connectionState === "failed") {
+        setError(t.connFailed);
+        if (isHostRef.current) { try { pc.restartIce(); } catch { /* ignore */ } }
+      }
+    };
+  }
+
+  async function handleSignal(payload: { from: string; to?: string; description?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit }) {
+    if (payload.from === peerIdRef.current) return;
+    if (payload.to && payload.to !== peerIdRef.current) return;
+    const pc = pcRef.current;
+    if (!pc) return;
+    try {
+      if (payload.description) {
+        const desc = payload.description;
+        const collision = desc.type === "offer"
+          && (makingOfferRef.current || pc.signalingState !== "stable");
+        ignoreOfferRef.current = !politeRef.current && collision;
+        if (ignoreOfferRef.current) return;
+        await pc.setRemoteDescription(desc);
+        for (const c of candidateQueueRef.current.splice(0)) {
+          await pc.addIceCandidate(c).catch(() => undefined);
+        }
+        if (desc.type === "offer") {
+          await pc.setLocalDescription();
+          broadcast("signal", { to: payload.from, description: pc.localDescription?.toJSON() });
+        }
+      } else if (payload.candidate) {
+        if (pc.remoteDescription) await pc.addIceCandidate(payload.candidate);
+        else candidateQueueRef.current.push(payload.candidate);
+      }
+    } catch {
+      if (!ignoreOfferRef.current) setNotice(t.reconnecting);
+    }
+  }
+
+  // ----- الحضور: من في المساحة؟ -----
+  function handlePresenceSync() {
+    const channel = channelRef.current;
+    const me = userRef.current;
+    if (!channel || !me) return;
+    const state = channel.presenceState() as Record<string, PeerInfo[]>;
+    const all = Object.values(state).flat()
+      .filter((p) => p && typeof p.peerId === "string")
+      .sort((a, b) => a.joinedAt - b.joinedAt);
+    const myIndex = all.findIndex((p) => p.peerId === peerIdRef.current);
+    if (myIndex >= 2) { leaveRoom(t.roomFull, true); return; }
+    const other = all.find((p) => p.peerId !== peerIdRef.current) ?? null;
+
+    if (!other) {
+      if (peerRef.current) {
+        // غادر الشريك: نبقي المساحة مفتوحة لعودته ونصبح المضيف
+        setPeerBoth(null);
+        closePeerConnection();
+        setPhaseBoth("waiting");
+        setNotice(t.peerLeft);
+        if (!isHostRef.current) {
+          setHostBoth(true);
+          void channel.track({ peerId: peerIdRef.current, userId: me.id, name: displayName(me), role: "host", joinedAt: joinedAtRef.current });
+          syncRef.current = { ...syncRef.current, turnPeerId: peerIdRef.current };
+          setTurnPeerId(peerIdRef.current);
+          setNotice(`${t.peerLeft} ${t.youAreHostNow}`);
+        }
+      }
+      return;
+    }
+
+    if (loadBlocked().includes(other.userId)) { leaveRoom(t.blockedPeer, true); return; }
+
+    // مضيفان؟ صاحب peerId الأصغر يبقى مضيفًا (حالة فتح الرابط مرتين)
+    if (other.role === "host" && isHostRef.current && other.peerId < peerIdRef.current) {
+      setHostBoth(false);
+      void channel.track({ peerId: peerIdRef.current, userId: me.id, name: displayName(me), role: "guest", joinedAt: joinedAtRef.current });
+    }
+    politeRef.current = isHostRef.current === (other.role === "host")
+      ? peerIdRef.current > other.peerId
+      : !isHostRef.current;
+
+    const isNewPeer = peerRef.current?.peerId !== other.peerId;
+    setPeerBoth(other);
+    if (isNewPeer) {
+      setNotice("");
+      setPhaseBoth("connecting");
+      setupPeerConnection();
+      if (isHostRef.current) broadcastSync();
+      else broadcast("request-sync", {});
+      broadcast("state", { muted: !(localStreamRef.current?.getAudioTracks()[0]?.enabled ?? false), videoOn: (localStreamRef.current?.getVideoTracks().length ?? 0) > 0 });
+    }
+  }
+
+  // ----- الدخول / الخروج -----
+  async function startRoom(pending: PendingJoin, listenOnlyMode: boolean) {
+    const me = userRef.current;
+    if (!me) { onAuth?.(); return; }
+    if (!supabase) { setError(t.notConfigured); return; }
+    pendingRef.current = pending;
+    setError(""); setNotice(""); setMicError(false); setReportDone(false);
+    setPhaseBoth("joining");
+
+    let stream: MediaStream | null = null;
+    if (!listenOnlyMode) {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+          video: false,
+        });
+      } catch {
+        setPhaseBoth("idle");
+        setMicError(true);
+        return;
+      }
+    }
+    localStreamRef.current = stream;
+    setLocalStream(stream);
+    setListenOnly(listenOnlyMode);
+    setMuted(listenOnlyMode);
+    setVideoOn(false);
+
+    const host = pending.mode === "create";
+    setHostBoth(host);
+    setRoomCode(pending.code);
+    joinedAtRef.current = Date.now();
+    syncRef.current = {
+      level: pending.level, teil: pending.teil,
+      cardId: host ? pickRandomCard(pending.level, pending.teil)?.id ?? null : null,
+      timer: { durationSec: 300, startedAt: null, accumulatedSec: 0, running: false },
+      turnPeerId: host ? peerIdRef.current : null,
+    };
+    if (host) {
+      const c = SPEAKING_CARDS.find((x) => x.id === syncRef.current.cardId);
+      syncRef.current.timer = { durationSec: (c?.speakMinutes ?? 5) * 60, startedAt: null, accumulatedSec: 0, running: false };
+    }
+    setLevel(pending.level); setTeil(pending.teil);
+    setCardId(syncRef.current.cardId); setTimer(syncRef.current.timer); setTurnPeerId(syncRef.current.turnPeerId);
+    setPeerBoth(null);
+
+    const channel = supabase.channel(roomChannelName(pending.code), {
+      config: { broadcast: { self: false }, presence: { key: peerIdRef.current } },
+    });
+    channelRef.current = channel;
+    channel
+      .on("presence", { event: "sync" }, handlePresenceSync)
+      .on("broadcast", { event: "signal" }, ({ payload }) => { void handleSignal(payload); })
+      .on("broadcast", { event: "sync" }, ({ payload }) => {
+        if (!isHostRef.current && payload.from !== peerIdRef.current) applySync(payload as SyncPayload);
+      })
+      .on("broadcast", { event: "request-sync" }, () => broadcastSync())
+      .on("broadcast", { event: "turn" }, ({ payload }) => {
+        syncRef.current = { ...syncRef.current, turnPeerId: payload.turnPeerId };
+        setTurnPeerId(payload.turnPeerId);
+      })
+      .on("broadcast", { event: "state" }, ({ payload }) => {
+        if (payload.from !== peerIdRef.current) {
+          setRemoteMuted(Boolean(payload.muted));
+          if (typeof payload.videoOn === "boolean" && !payload.videoOn) setRemoteVideoOn(false);
+        }
+      })
+      .on("broadcast", { event: "bye" }, ({ payload }) => {
+        if (payload.from !== peerIdRef.current && peerRef.current) handlePresenceSync();
+      })
+      .subscribe((status) => {
+        if (status === "SUBSCRIBED") {
+          void channel.track({
+            peerId: peerIdRef.current, userId: me.id, name: displayName(me),
+            role: host ? "host" : "guest", joinedAt: joinedAtRef.current,
+          } satisfies PeerInfo);
+          setPhaseBoth(peerRef.current ? "connecting" : "waiting");
+          try {
+            const url = new URL(window.location.href);
+            url.searchParams.set("view", "space");
+            url.searchParams.set("room", pending.code);
+            window.history.replaceState(null, "", url);
+          } catch { /* ignore */ }
+        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          setError(t.realtimeError);
+          teardown(true);
+          setPhaseBoth("idle");
+        }
+      });
+  }
+
+  function teardown(stopMedia: boolean) {
+    closePeerConnection();
+    if (channelRef.current && supabase) void supabase.removeChannel(channelRef.current);
+    channelRef.current = null;
+    if (stopMedia) {
+      localStreamRef.current?.getTracks().forEach((track) => track.stop());
+      localStreamRef.current = null;
+      setLocalStream(null);
+    }
+    setPeerBoth(null);
+  }
+
+  function leaveRoom(message: string, isError = false) {
+    broadcast("bye", {});
+    teardown(true);
+    setPhaseBoth("ended");
+    setVideoOn(false); setMuted(false); setListenOnly(false);
+    if (isError) { setError(message); setNotice(""); } else { setNotice(message); setError(""); }
+  }
+
+  // ----- أدوات التحكم -----
+  function createRoom() {
+    void startRoom({ mode: "create", code: generateRoomCode(), level, teil }, false);
+  }
+  function joinRoom() {
+    const code = normalizeRoomCode(joinInput);
+    if (!code) { setError(t.badCode); return; }
+    void startRoom({ mode: "join", code, level, teil }, false);
+  }
+  async function copyText(kind: "link" | "code") {
+    const text = kind === "link" ? inviteLink(roomCode) : formatRoomCode(roomCode);
+    try { await navigator.clipboard.writeText(text); } catch {
+      const ta = document.createElement("textarea");
+      ta.value = text; document.body.appendChild(ta); ta.select();
+      document.execCommand("copy"); ta.remove();
+    }
+    setCopied(kind);
+    window.setTimeout(() => setCopied(null), 2000);
+  }
+  function toggleMute() {
+    const track = localStreamRef.current?.getAudioTracks()[0];
+    if (!track) { setNotice(t.listenOnlyNote); return; }
+    track.enabled = !track.enabled;
+    setMuted(!track.enabled);
+    broadcast("state", { muted: !track.enabled, videoOn });
+  }
+  async function toggleVideo() {
+    const stream = localStreamRef.current;
+    if (videoOn) {
+      stream?.getVideoTracks().forEach((track) => {
+        pcRef.current?.getSenders().filter((s) => s.track === track).forEach((s) => pcRef.current?.removeTrack(s));
+        track.stop(); stream.removeTrack(track);
+      });
+      setVideoOn(false);
+      setLocalStream(stream ? new MediaStream(stream.getTracks()) : null);
+      broadcast("state", { muted, videoOn: false });
+      return;
+    }
+    try {
+      const cam = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+      const track = cam.getVideoTracks()[0];
+      if (!track) throw new Error("no camera");
+      const base = stream ?? new MediaStream();
+      base.addTrack(track);
+      localStreamRef.current = base;
+      setLocalStream(new MediaStream(base.getTracks()));
+      pcRef.current?.addTrack(track, base); // يعيد التفاوض تلقائيًا دون كسر الصوت
+      setVideoOn(true);
+      broadcast("state", { muted, videoOn: true });
+    } catch {
+      setNotice(t.cameraDenied);
+    }
+  }
+  function toggleTurn() {
+    if (!peer) return;
+    const next = turnPeerId === peerIdRef.current ? peer.peerId : peerIdRef.current;
+    syncRef.current = { ...syncRef.current, turnPeerId: next };
+    setTurnPeerId(next);
+    broadcast("turn", { turnPeerId: next });
+  }
+  function timerElapsedSec(): number {
+    const tm = timer;
+    if (!tm.running || tm.startedAt === null) return tm.accumulatedSec;
+    const hostNow = Date.now() + (isHost ? 0 : clockOffsetRef.current);
+    return tm.accumulatedSec + Math.max(0, (hostNow - tm.startedAt) / 1000);
+  }
+  function timerControl(action: "start" | "pause" | "reset") {
+    if (!isHost) return;
+    const tm = syncRef.current.timer;
+    const elapsed = tm.running && tm.startedAt !== null
+      ? tm.accumulatedSec + Math.max(0, (Date.now() - tm.startedAt) / 1000)
+      : tm.accumulatedSec;
+    const next: TimerState = action === "start"
+      ? { ...tm, startedAt: Date.now(), accumulatedSec: elapsed, running: true }
+      : action === "pause"
+        ? { ...tm, startedAt: null, accumulatedSec: elapsed, running: false }
+        : { ...tm, startedAt: null, accumulatedSec: 0, running: false };
+    hostUpdate({ timer: next });
+  }
+  function hostChangeLevelTeil(nextLevel: Level, nextTeil: number) {
+    if (!isHost) return;
+    const c = pickRandomCard(nextLevel, nextTeil);
+    syncRef.current = { ...syncRef.current, level: nextLevel, teil: nextTeil };
+    setCardAndResetTimer(c);
+  }
+  async function submitReport() {
+    const record = {
+      at: new Date().toISOString(), roomCode, reason: t.reasons[reportReason],
+      details: reportDetails.slice(0, 1000), reportedUserId: peer?.userId ?? null,
+    };
+    try {
+      const raw = localStorage.getItem(REPORTS_KEY);
+      const list: unknown = raw ? JSON.parse(raw) : [];
+      localStorage.setItem(REPORTS_KEY, JSON.stringify([...(Array.isArray(list) ? list : []), record]));
+    } catch { /* ignore */ }
+    // اختياري: إن وُجد جدول space_reports (انظر schema.sql) يُحفظ الإبلاغ خادميًا.
+    // غيابه لا يكسر شيئًا — يبقى الإبلاغ محليًا كما تقول الرسالة.
+    if (supabase && user) {
+      try {
+        await supabase.from("space_reports").insert({
+          reporter_id: user.id,
+          reported_user_id: peer?.userId ?? null,
+          reason: record.reason,
+          details: record.details,
+        });
+      } catch { /* best-effort */ }
+    }
+    setReportDone(true); setReportOpen(false); setReportDetails("");
+  }
+  function blockPeer() {
+    if (!peer) return;
+    if (!window.confirm(t.confirmBlock)) return;
+    try {
+      const list = loadBlocked();
+      if (!list.includes(peer.userId)) localStorage.setItem(BLOCKED_KEY, JSON.stringify([...list, peer.userId]));
+    } catch { /* ignore */ }
+    leaveRoom(t.blockedDone);
+  }
+
+  // ----- أنماط تعتمد متغيرات الثيم (تعمل بالمظهرين والوضعين) -----
+  const cardBox = "rounded-3xl border p-5";
+  const cardStyle = { background: "var(--surface)", borderColor: "var(--border)", color: "var(--text)" } as const;
+  const btn = "rounded-full px-5 py-2.5 font-bold disabled:opacity-50";
+  const primaryStyle = { background: "var(--accent)", color: "var(--on-accent)" } as const;
+  const ghostStyle = { background: "var(--surface2)", color: "var(--text)", border: "1px solid var(--border)" } as const;
+  const dangerStyle = { background: "var(--bad-btn)", color: "#fff" } as const;
+  const dimStyle = { color: "var(--dim)" } as const;
+  const chip = (active: boolean) => ({
+    background: active ? "var(--accent)" : "var(--surface2)",
+    color: active ? "var(--on-accent)" : "var(--text)",
+    border: "1px solid var(--border)",
+  } as const);
+
+  const remaining = timer.durationSec - timerElapsedSec();
+  const statusText = phase === "waiting" ? t.waiting
+    : phase === "connecting" || phase === "joining" ? t.connecting
+    : phase === "connected" ? t.connected : "";
+
+  return (
+    <div dir={dir} className="mx-auto w-full max-w-4xl px-4 py-6" style={{ color: "var(--text)" }}>
+      <header className="mb-5 text-center">
+        <h1 className="text-3xl font-extrabold">{t.title}</h1>
+        <p className="mt-1" style={dimStyle}>{t.subtitle}</p>
+        <p className="mt-2 inline-block rounded-full px-3 py-1 text-sm font-bold" style={ghostStyle}>{t.noRecording}</p>
+      </header>
+
+      <div aria-live="polite">
+        {error && <p className={`${cardBox} mb-4 font-bold`} style={{ ...cardStyle, color: "var(--bad)" }}>{error}</p>}
+        {notice && <p className={`${cardBox} mb-4`} style={cardStyle}>{notice}</p>}
+        {reportDone && <p className={`${cardBox} mb-4`} style={cardStyle}>{t.reportDone}</p>}
+      </div>
+
+      {!authChecked ? (
+        <p className="text-center" style={dimStyle}>{t.loading}</p>
+      ) : !user ? (
+        <section className={`${cardBox} text-center`} style={cardStyle}>
+          <Users className="mx-auto mb-3" size={36} aria-hidden />
+          <h2 className="text-xl font-extrabold">{t.guestTitle}</h2>
+          <p className="mx-auto mt-2 max-w-md" style={dimStyle}>{hasInvite ? t.guestInvite : t.guestBody}</p>
+          {!supabaseConfigured && <p className="mt-2 font-bold" style={{ color: "var(--bad)" }}>{t.notConfigured}</p>}
+          {onAuth && (
+            <button type="button" className={`${btn} mt-4`} style={primaryStyle} onClick={onAuth}>
+              <LogIn size={18} aria-hidden /> {t.login}
+            </button>
+          )}
+        </section>
+      ) : !inRoom ? (
+        <div className="grid gap-4 md:grid-cols-2">
+          {micError && (
+            <section className={`${cardBox} md:col-span-2`} style={cardStyle} role="alert">
+              <h2 className="text-lg font-extrabold">{t.micTitle}</h2>
+              <p className="mt-1" style={dimStyle}>{t.micDenied}</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button type="button" className={btn} style={primaryStyle}
+                  onClick={() => pendingRef.current && void startRoom(pendingRef.current, false)}>
+                  <Mic size={18} aria-hidden /> {t.micRetry}
+                </button>
+                <button type="button" className={btn} style={ghostStyle}
+                  onClick={() => pendingRef.current && void startRoom(pendingRef.current, true)}>
+                  {t.listenOnly}
+                </button>
+                <button type="button" className={btn} style={ghostStyle} onClick={() => setMicError(false)}>{t.cancel}</button>
+              </div>
+            </section>
+          )}
+
+          <section className={cardBox} style={cardStyle}>
+            <h2 className="text-lg font-extrabold">{t.createTitle}</h2>
+            <p className="mt-3 mb-1 text-sm font-bold" style={dimStyle}>{t.level}</p>
+            <div className="flex gap-2" role="group" aria-label={t.level}>
+              {(["B1", "B2"] as Level[]).map((lv) => (
+                <button key={lv} type="button" className={btn} style={chip(level === lv)} onClick={() => setLevel(lv)}>{lv}</button>
+              ))}
+            </div>
+            <p className="mt-3 mb-1 text-sm font-bold" style={dimStyle}>{t.teil}</p>
+            <div className="flex gap-2" role="group" aria-label={t.teil}>
+              {[1, 2, 3].map((n) => (
+                <button key={n} type="button" className={btn} style={chip(teil === n)} onClick={() => setTeil(n)}>Teil {n}</button>
+              ))}
+            </div>
+            <button type="button" className={`${btn} mt-5 w-full`} style={primaryStyle} onClick={createRoom}>
+              <Users size={18} aria-hidden /> {t.create}
+            </button>
+          </section>
+
+          <section className={cardBox} style={cardStyle}>
+            <h2 className="text-lg font-extrabold">{t.joinTitle}</h2>
+            {hasInvite && <p className="mt-1 text-sm" style={dimStyle}>{t.inviteReady}</p>}
+            <label className="mt-3 block text-sm font-bold" style={dimStyle} htmlFor="space-join-code">{t.roomCode}</label>
+            <input id="space-join-code" dir="ltr" value={joinInput}
+              onChange={(e) => setJoinInput(e.target.value.toUpperCase())}
+              placeholder={t.joinPlaceholder} autoComplete="off" spellCheck={false}
+              className="mt-1 w-full rounded-2xl border px-4 py-3 text-center font-mono tracking-widest"
+              style={{ background: "var(--surface)", borderColor: "var(--border)", color: "var(--text)" }} />
+            <button type="button" className={`${btn} mt-4 w-full`} style={primaryStyle} onClick={joinRoom}>
+              <Link2 size={18} aria-hidden /> {t.join}
+            </button>
+          </section>
+
+          <p className="text-sm md:col-span-2" style={dimStyle}>{t.privacyNote}</p>
+          <p className="text-sm md:col-span-2" style={dimStyle}>{t.stunNote}</p>
+          {phase === "ended" && <p className="font-bold md:col-span-2">{t.ended}</p>}
+        </div>
+      ) : (
+        <div className="grid gap-4">
+          {/* رأس المساحة: الرمز والدعوة والحالة */}
+          <section className={cardBox} style={cardStyle}>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-sm font-bold" style={dimStyle}>{t.roomCode} · {level} · Teil {teil}{isHost ? ` · ${t.host}` : ""}</p>
+                <p dir="ltr" className="font-mono text-xl font-extrabold tracking-widest">{formatRoomCode(roomCode)}</p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" className={btn} style={ghostStyle} onClick={() => void copyText("link")}>
+                  {copied === "link" ? <Check size={18} aria-hidden /> : <Link2 size={18} aria-hidden />}
+                  {copied === "link" ? t.copied : t.copyLink}
+                </button>
+                <button type="button" className={btn} style={ghostStyle} onClick={() => void copyText("code")}>
+                  {copied === "code" ? <Check size={18} aria-hidden /> : <Copy size={18} aria-hidden />}
+                  {copied === "code" ? t.copied : t.copyCode}
+                </button>
+              </div>
+            </div>
+            <p className="mt-3 font-bold" aria-live="polite">{statusText}</p>
+            {listenOnly && <p className="mt-1" style={dimStyle}>{t.listenOnlyNote}</p>}
+            {needAudioTap && (
+              <button type="button" className={`${btn} mt-3`} style={primaryStyle}
+                onClick={() => { void remoteAudioRef.current?.play().then(() => setNeedAudioTap(false)).catch(() => undefined); }}>
+                {t.tapToHear}
+              </button>
+            )}
+          </section>
+
+          {/* الشريكان والدور */}
+          <section className={cardBox} style={cardStyle}>
+            <div className="grid grid-cols-2 gap-3 text-center">
+              <div className="rounded-2xl border p-3" style={{
+                borderColor: turnPeerId === peerIdRef.current ? "var(--accent)" : "var(--border)",
+                background: "var(--surface2)",
+              }}>
+                {videoOn
+                  ? <video ref={localVideoRef} autoPlay muted playsInline className="mx-auto aspect-video w-full rounded-xl object-cover" />
+                  : <Mic className="mx-auto" size={32} aria-hidden />}
+                <p className="mt-2 font-extrabold">{displayName(user)} ({t.you}){isHost ? ` · ${t.host}` : ""}</p>
+                {muted && <p className="text-sm" style={{ color: "var(--bad)" }}>{t.muted}</p>}
+                {turnPeerId === peerIdRef.current && <p className="text-sm font-bold" style={{ color: "var(--accent)" }}>{t.yourTurn}</p>}
+              </div>
+              <div className="rounded-2xl border p-3" style={{
+                borderColor: peer && turnPeerId === peer.peerId ? "var(--accent)" : "var(--border)",
+                background: "var(--surface2)",
+              }}>
+                {remoteVideoOn
+                  ? <video ref={remoteVideoRef} autoPlay muted playsInline className="mx-auto aspect-video w-full rounded-xl object-cover" />
+                  : <Users className="mx-auto" size={32} aria-hidden />}
+                <p className="mt-2 font-extrabold">{peer ? `${peer.name} (${t.partner})` : t.partner}</p>
+                {peer && remoteMuted && <p className="text-sm" style={{ color: "var(--bad)" }}>{t.peerMuted}</p>}
+                {peer && !remoteVideoOn && <p className="text-sm" style={dimStyle}>{t.peerVideoOff}</p>}
+                {peer && turnPeerId === peer.peerId && <p className="text-sm font-bold" style={{ color: "var(--accent)" }}>{t.partnerTurn}</p>}
+              </div>
+            </div>
+            <audio ref={remoteAudioRef} autoPlay playsInline />
+
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
+              <button type="button" className={btn} style={muted ? dangerStyle : ghostStyle} onClick={toggleMute} aria-pressed={muted}>
+                {muted ? <MicOff size={18} aria-hidden /> : <Mic size={18} aria-hidden />} {muted ? t.unmute : t.mute}
+              </button>
+              <button type="button" className={btn} style={ghostStyle} onClick={() => void toggleVideo()} aria-pressed={videoOn}>
+                {videoOn ? <VideoOff size={18} aria-hidden /> : <Video size={18} aria-hidden />} {videoOn ? t.videoOff : t.videoOn}
+              </button>
+              <button type="button" className={btn} style={primaryStyle} onClick={toggleTurn} disabled={!peer}>
+                <ArrowRightLeft size={18} aria-hidden /> {turnPeerId === peerIdRef.current ? t.passTurn : t.takeTurn}
+              </button>
+              <button type="button" className={btn} style={dangerStyle} onClick={() => leaveRoom(t.ended)}>
+                <PhoneOff size={18} aria-hidden /> {t.end}
+              </button>
+            </div>
+            {peer && (
+              <div className="mt-3 flex flex-wrap justify-center gap-2">
+                <button type="button" className={btn} style={ghostStyle} onClick={() => { setReportOpen((v) => !v); setReportDone(false); }}>
+                  <Flag size={16} aria-hidden /> {t.report}
+                </button>
+                <button type="button" className={btn} style={ghostStyle} onClick={blockPeer}>
+                  <Ban size={16} aria-hidden /> {t.block}
+                </button>
+              </div>
+            )}
+            {reportOpen && peer && (
+              <div className="mt-4 rounded-2xl border p-4" style={{ borderColor: "var(--border)", background: "var(--surface2)" }}>
+                <h3 className="font-extrabold">{t.reportTitle}</h3>
+                <label className="mt-2 block text-sm font-bold" style={dimStyle} htmlFor="space-report-reason">{t.reportReason}</label>
+                <select id="space-report-reason" value={reportReason} onChange={(e) => setReportReason(Number(e.target.value))}
+                  className="mt-1 w-full rounded-2xl border px-3 py-2"
+                  style={{ background: "var(--surface)", borderColor: "var(--border)", color: "var(--text)" }}>
+                  {t.reasons.map((r, i) => <option key={r} value={i}>{r}</option>)}
+                </select>
+                <label className="mt-3 block text-sm font-bold" style={dimStyle} htmlFor="space-report-details">{t.reportDetails}</label>
+                <textarea id="space-report-details" value={reportDetails} onChange={(e) => setReportDetails(e.target.value)}
+                  rows={3} maxLength={1000} className="mt-1 w-full rounded-2xl border px-3 py-2"
+                  style={{ background: "var(--surface)", borderColor: "var(--border)", color: "var(--text)" }} />
+                <button type="button" className={`${btn} mt-3`} style={dangerStyle} onClick={() => void submitReport()}>
+                  <Flag size={16} aria-hidden /> {t.reportSend}
+                </button>
+              </div>
+            )}
+          </section>
+
+          {/* المؤقّت المتزامن */}
+          <section className={`${cardBox} text-center`} style={cardStyle}>
+            <p className="flex items-center justify-center gap-2 font-extrabold">
+              <Timer size={20} aria-hidden /> {t.timer}
+            </p>
+            <p dir="ltr" className="my-1 font-mono text-5xl font-extrabold"
+              style={{ color: remaining < 0 ? "var(--bad)" : "var(--text)" }}>
+              {fmtTime(remaining)}
+            </p>
+            {remaining < 0 && <p className="font-bold" style={{ color: "var(--bad)" }}>{t.timeUp}</p>}
+            <div className="mx-auto mt-2 h-2 w-full max-w-sm overflow-hidden rounded-full" style={{ background: "var(--surface2)" }}>
+              <div className="h-full rounded-full" style={{
+                background: "var(--accent)",
+                width: `${Math.min(100, Math.max(0, (timerElapsedSec() / Math.max(1, timer.durationSec)) * 100))}%`,
+              }} />
+            </div>
+            {isHost ? (
+              <div className="mt-3 flex flex-wrap justify-center gap-2">
+                {timer.running ? (
+                  <button type="button" className={btn} style={ghostStyle} onClick={() => timerControl("pause")}>
+                    <Pause size={18} aria-hidden /> {t.timerPause}
+                  </button>
+                ) : (
+                  <button type="button" className={btn} style={primaryStyle} onClick={() => timerControl("start")}>
+                    <Play size={18} aria-hidden /> {t.timerStart}
+                  </button>
+                )}
+                <button type="button" className={btn} style={ghostStyle} onClick={() => timerControl("reset")}>
+                  <RotateCcw size={18} aria-hidden /> {t.timerReset}
+                </button>
+              </div>
+            ) : <p className="mt-2 text-sm" style={dimStyle}>{t.timerHostOnly}</p>}
+          </section>
+
+          {/* البطاقة + Redemittel */}
+          <section className={cardBox} style={cardStyle}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-lg font-extrabold">{t.cardTitle} · {level} · Teil {teil}</h2>
+              {isHost && (
+                <button type="button" className={btn} style={primaryStyle}
+                  onClick={() => setCardAndResetTimer(pickRandomCard(level, teil, cardId ?? undefined))}>
+                  <Shuffle size={18} aria-hidden /> {t.newTopic}
+                </button>
+              )}
+            </div>
+            {isHost ? (
+              <div className="mt-3 grid gap-2 sm:grid-cols-3">
+                <div className="flex gap-2" role="group" aria-label={t.level}>
+                  {(["B1", "B2"] as Level[]).map((lv) => (
+                    <button key={lv} type="button" className={btn} style={chip(level === lv)} onClick={() => hostChangeLevelTeil(lv, teil)}>{lv}</button>
+                  ))}
+                </div>
+                <div className="flex gap-2" role="group" aria-label={t.teil}>
+                  {[1, 2, 3].map((n) => (
+                    <button key={n} type="button" className={btn} style={chip(teil === n)} onClick={() => hostChangeLevelTeil(level, n)}>Teil {n}</button>
+                  ))}
+                </div>
+                <label className="sr-only" htmlFor="space-card-select">{t.chooseCard}</label>
+                <select id="space-card-select" value={cardId ?? ""} aria-label={t.chooseCard}
+                  onChange={(e) => setCardAndResetTimer(SPEAKING_CARDS.find((c) => c.id === e.target.value) ?? null)}
+                  className="w-full rounded-full border px-3 py-2"
+                  style={{ background: "var(--surface)", borderColor: "var(--border)", color: "var(--text)" }}>
+                  {cardsFor(level, teil).map((c) => (
+                    <option key={c.id} value={c.id}>{lang === "ar" ? `${c.titleAr} — ${c.titleDe}` : c.titleDe}</option>
+                  ))}
+                </select>
+              </div>
+            ) : <p className="mt-1 text-sm" style={dimStyle}>{t.hostChooses}</p>}
+
+            {card ? (
+              <div className="mt-4">
+                <h3 dir="ltr" className="text-xl font-extrabold" style={{ textAlign: lang === "ar" ? "right" : "left" }}>{card.titleDe}</h3>
+                {lang === "ar" && <p className="font-bold" style={dimStyle}>{card.titleAr}</p>}
+                <p dir="ltr" className="mt-2 leading-relaxed" style={{ textAlign: lang === "ar" ? "right" : "left" }}>{card.taskDe}</p>
+                {lang === "ar" && <p className="mt-2 leading-relaxed" style={dimStyle}>{card.taskAr}</p>}
+                <p className="mt-3 text-sm font-bold" style={dimStyle}>
+                  {t.prep}: {card.prepMinutes} {t.minutes} · {t.speak}: {card.speakMinutes} {t.minutes} · {card.points} {t.points}
+                </p>
+                {card.helpPoints && card.helpPoints.length > 0 && (
+                  <div className="mt-3">
+                    <p className="font-extrabold">{t.helpPoints}</p>
+                    <ul dir="ltr" className="mt-1 list-disc ps-5" style={{ textAlign: lang === "ar" ? "right" : "left" }}>
+                      {card.helpPoints.map((p) => <li key={p}>{p}</li>)}
+                    </ul>
+                  </div>
+                )}
+                <div className="mt-4 rounded-2xl border p-4" style={{ borderColor: "var(--border)", background: "var(--surface2)" }}>
+                  <p className="font-extrabold">{t.redemittel}</p>
+                  <ul className="mt-2 grid gap-2">
+                    {card.redemittel.map((r) => (
+                      <li key={r.de}>
+                        <span dir="ltr" className="font-bold">{r.de}</span>
+                        {lang === "ar" && <span style={dimStyle}> — {r.ar}</span>}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            ) : <p className="mt-3" style={dimStyle}>{t.noCardYet}</p>}
+          </section>
+
+          <p className="text-center text-sm" style={dimStyle}>{t.noRecording} · {t.stunNote}</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default SpaceView;
