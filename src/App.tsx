@@ -124,14 +124,14 @@ export function App() {
   // الوضع الأبيض/الداكن: القيمة الابتدائية من سكربت index.html (اختيار محفوظ أو تفضيل النظام)
   const [theme, setTheme] = useState<"light" | "dark">(() =>
     document.documentElement.dataset.theme === "dark" ? "dark" : "light");
-  const toggleTheme = () => {
-    const next = theme === "dark" ? "light" : "dark";
+  const applyTheme = (next: "light" | "dark") => {
     setTheme(next);
     document.documentElement.dataset.theme = next;
     document.documentElement.style.background = next === "dark" ? "#071c30" : "#ffffff";
     document.getElementById("theme-color-meta")?.setAttribute("content", next === "dark" ? "#06182b" : "#ffffff");
     try { localStorage.setItem("atlas-theme", next); } catch { /* ignore */ }
   };
+  const toggleTheme = () => applyTheme(theme === "dark" ? "light" : "dark");
   // مظهر Atlas Peak الجديد خيار ثانٍ مستقل عن الوضع الأبيض/الداكن
   const [design, setDesign] = useState<"classic" | "peak">(() =>
     document.documentElement.dataset.design === "peak" ? "peak" : "classic");
@@ -261,14 +261,14 @@ export function App() {
                 <button onClick={() => setLang(lang === "de" ? "ar" : "de")} data-no-translate
                   aria-label={lang === "de" ? "Auf Arabisch umschalten" : "Auf Deutsch umschalten"}
                   title={lang === "de" ? "العربية" : "Deutsch"}
-                  className="flex h-9 items-center gap-1.5 rounded-full bg-[var(--nav-chip)] px-2 text-sm font-black transition hover:bg-[var(--nav-chip-hover)] sm:h-10 sm:px-3.5">
-                  <Languages size={18} /> <span className="hidden min-[560px]:inline">{lang === "de" ? "العربية" : "Deutsch"}</span>
+                  className="flex h-9 shrink-0 items-center gap-1 rounded-full bg-[var(--nav-chip)] px-2 text-xs font-black transition hover:bg-[var(--nav-chip-hover)]">
+                  <Languages size={15} /> <span>{lang === "de" ? "ع" : "DE"}</span>
                 </button>
                 <div ref={designMenuRef} className="relative shrink-0">
                   <button onClick={() => setDesignMenuOpen((v) => !v)} aria-expanded={designMenuOpen}
-                    aria-haspopup="menu" aria-label="المظهر: اختيار التصميم"
-                    className="flex h-9 items-center gap-1.5 rounded-full bg-[var(--nav-chip)] px-2 text-sm font-black transition hover:bg-[var(--nav-chip-hover)] sm:h-10 sm:px-3.5">
-                    <Palette size={18} /> <span className="hidden min-[430px]:inline">المظهر</span>
+                    aria-haspopup="menu" aria-label="المظهر: اختيار التصميم" title="المظهر"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--nav-chip)] transition hover:bg-[var(--nav-chip-hover)]">
+                    <Palette size={16} />
                   </button>
                   {designMenuOpen && (
                     <div role="menu" aria-label="اختيار مظهر الموقع"
@@ -350,7 +350,8 @@ export function App() {
       <main className="mx-auto max-w-[1440px] px-3 pb-28 sm:px-5 md:pb-12 lg:px-8">
         <AuthBar onAuth={() => go("auth")} onProfile={() => go("profile")} />
         {(view === "auth") && <AuthPage key={authMode} initialMode={authMode} onTrain={() => startLevel(level)} onProfile={() => go("profile")} />}
-        {view === "profile" && <ProfilePage onTrain={() => startLevel(level)} onAuth={() => go("auth")} />}
+        {view === "profile" && <ProfilePage onTrain={() => startLevel(level)} onAuth={() => go("auth")}
+          lang={lang} setLang={setLang} theme={theme} setTheme={applyTheme} design={design} setDesign={setDesign} />}
         {(view === "privacy" || view === "terms" || view === "about" || view === "contact") && (
           <InfoPageView page={view} onCommunity={() => go("community")} onTrain={() => startLevel(level)} />
         )}

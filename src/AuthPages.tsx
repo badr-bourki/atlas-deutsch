@@ -3,8 +3,9 @@
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
-  CheckCircle2, Eye, EyeOff, KeyRound, LogIn, LogOut, Mail, Settings2,
-  ShieldCheck, Sparkles, UserRound, UserRoundPlus,
+  CheckCircle2, Clock3, Eye, EyeOff, KeyRound, Languages, LogIn, LogOut, Mail,
+  Moon, Palette, Settings2, ShieldCheck, Sparkles, Sun, Target, UserRound,
+  UserRoundPlus, Volume2,
 } from "lucide-react";
 import { supabase, supabaseConfigured } from "./supabase";
 
@@ -253,7 +254,45 @@ export function AuthPage({ initialMode, onTrain, onProfile }: {
   );
 }
 
-export function ProfilePage({ onTrain, onAuth }: { onTrain: () => void; onAuth: () => void }) {
+function SectionCard({ icon: Icon, title, children, className = "" }: {
+  icon: typeof UserRound; title: string; children: React.ReactNode; className?: string;
+}) {
+  return (
+    <section className={`rounded-[1.75rem] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm sm:p-6 ${className}`}>
+      <h2 className="flex items-center gap-2.5 text-lg font-black">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[var(--surface2)] text-[var(--accent)]">
+          <Icon size={20} />
+        </span>
+        {title}
+      </h2>
+      <div className="mt-4 space-y-4">{children}</div>
+    </section>
+  );
+}
+
+function Segmented<T extends string>({ value, onChange, options, label }: {
+  value: T; onChange: (v: T) => void; label: string;
+  options: { value: T; label: React.ReactNode }[];
+}) {
+  return (
+    <div role="group" aria-label={label} className="flex gap-1 rounded-full bg-[var(--surface2)] p-1">
+      {options.map((o) => (
+        <button key={o.value} type="button" aria-pressed={value === o.value} onClick={() => onChange(o.value)}
+          className={`flex flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-2 text-sm font-black transition ${
+            value === o.value ? "bg-[var(--accent)] text-[var(--on-accent)] shadow" : "text-[var(--dim)] hover:text-[var(--text)]"}`}>
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function ProfilePage({ onTrain, onAuth, lang, setLang, theme, setTheme, design, setDesign }: {
+  onTrain: () => void; onAuth: () => void;
+  lang: "ar" | "de"; setLang: (l: "ar" | "de") => void;
+  theme: "light" | "dark"; setTheme: (t: "light" | "dark") => void;
+  design: "classic" | "peak"; setDesign: (d: "classic" | "peak") => void;
+}) {
   const queryClient = useQueryClient();
   const [email, setEmail] = useState<string | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
@@ -321,64 +360,124 @@ export function ProfilePage({ onTrain, onAuth }: { onTrain: () => void; onAuth: 
     setMsg(error ? friendlyError(error.message) : "تبدلت كلمة المرور بنجاح.");
   };
 
+  const initial = (displayName.trim() || email).charAt(0).toUpperCase();
+
   return (
-    <section className="mx-auto mt-6 max-w-3xl overflow-hidden rounded-[2rem] border border-[var(--border)] bg-[var(--surface)] shadow-sm">
-      <div className="zellige bg-[var(--panel)] p-6 text-[var(--panel-text)] sm:p-8">
-        <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/10 text-[var(--gold)]">
-          <Settings2 size={28} />
-        </span>
-        <h1 className="font-display mt-4 text-3xl font-black">ملفي وإعداداتي</h1>
-        <p className="mt-1 font-bold opacity-90">مسجل بـ <span dir="ltr">{email}</span> — تقدمك وأخطاؤك محفوظين في حسابك.</p>
-      </div>
-      <div className="space-y-5 p-6 sm:p-8">
-        <div>
-          <label htmlFor="profile-name" className="mb-1 block font-black">الاسم المعروض</label>
-          <input id="profile-name" value={displayName} onChange={(e) => setDisplayName(e.target.value)} className={inputCls} placeholder="اسمك" />
+    <div className="mx-auto mt-6 max-w-5xl">
+      <header className="zellige overflow-hidden rounded-[2rem] bg-[var(--panel)] p-6 text-[var(--panel-text)] shadow-sm sm:p-8">
+        <div className="flex flex-wrap items-center gap-4">
+          <span aria-hidden="true" className="flex h-16 w-16 shrink-0 items-center justify-center rounded-3xl bg-white/10 font-display text-3xl font-black text-[var(--gold)] ring-1 ring-white/20">
+            {initial}
+          </span>
+          <div className="min-w-0 flex-1">
+            <h1 className="font-display flex items-center gap-2 text-2xl font-black sm:text-3xl">
+              <Settings2 size={26} className="shrink-0 text-[var(--gold)]" /> ملفي وإعداداتي
+            </h1>
+            <p className="mt-1 truncate font-bold opacity-90">مسجل بـ <span dir="ltr">{email}</span> — تقدمك وأخطاؤك محفوظين في حسابك.</p>
+          </div>
+          <div className="flex shrink-0 gap-2">
+            <span className="flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-1.5 text-sm font-black ring-1 ring-white/20">
+              <Target size={15} /> telc {targetLevel}
+            </span>
+            <span className="flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-1.5 text-sm font-black ring-1 ring-white/20">
+              <Clock3 size={15} /> {dailyMinutes} دقيقة في اليوم
+            </span>
+          </div>
         </div>
-        <div className="grid gap-4 sm:grid-cols-2">
+      </header>
+
+      <div className="mt-4 grid items-start gap-4 lg:grid-cols-2">
+        <SectionCard icon={UserRound} title="الحساب">
           <div>
-            <label htmlFor="profile-level" className="mb-1 block font-black">المستوى الهدف</label>
-            <select id="profile-level" value={targetLevel} onChange={(e) => setTargetLevel(e.target.value as "B1" | "B2")} className={inputCls}>
-              <option value="B1">telc B1</option>
-              <option value="B2">telc B2</option>
-            </select>
+            <label htmlFor="profile-name" className="mb-1 block font-black">الاسم المعروض</label>
+            <input id="profile-name" value={displayName} onChange={(e) => setDisplayName(e.target.value)} className={inputCls} placeholder="اسمك" />
+          </div>
+          <div>
+            <span className="mb-1 block font-black">البريد الإلكتروني</span>
+            <p dir="ltr" className="flex items-center gap-2 rounded-2xl bg-[var(--surface2)] px-4 py-3 font-bold text-[var(--dim)]">
+              <Mail size={17} className="shrink-0" /> <span className="truncate">{email}</span>
+            </p>
+          </div>
+        </SectionCard>
+
+        <SectionCard icon={Target} title="هدف telc والتدرب">
+          <div>
+            <span className="mb-1 block font-black">المستوى الهدف</span>
+            <Segmented label="المستوى الهدف" value={targetLevel} onChange={setTargetLevel}
+              options={[{ value: "B1", label: "telc B1" }, { value: "B2", label: "telc B2" }]} />
           </div>
           <div>
             <label htmlFor="profile-minutes" className="mb-1 block font-black">هدف التدرب اليومي (دقائق)</label>
             <input id="profile-minutes" type="number" min={5} max={600} step={5} value={dailyMinutes}
               onChange={(e) => setDailyMinutes(Math.min(600, Math.max(5, Number(e.target.value) || 30)))} className={inputCls} />
           </div>
-        </div>
-        <div>
-          <label htmlFor="profile-rate" className="mb-1 block font-black">سرعة صوت Hören: <span dir="ltr">{speechRate.toFixed(2)}×</span></label>
-          <input id="profile-rate" type="range" min={0.7} max={1.1} step={0.01} value={speechRate}
-            onChange={(e) => setSpeechRate(Number(e.target.value))} className="w-full accent-[var(--accent)]" />
-          <p className="text-sm font-bold text-[var(--dim)]">هذه السرعة تتحفظ في هاد الجهاز وتستعمل في تمارين الاستماع.</p>
-        </div>
-        {msg && <p role="status" className="rounded-2xl bg-[var(--surface2)] p-3 font-bold leading-relaxed">{msg}</p>}
-        <button disabled={busy} onClick={save} className={`${primaryCls} sm:w-auto`}>{busy ? "كنحفظو…" : "حفظ الإعدادات"}</button>
-
-        <div className="border-t border-[var(--border)] pt-5">
-          <h2 className="font-black">تغيير كلمة المرور</h2>
-          <div className="mt-2 flex flex-col gap-2 sm:flex-row">
-            <input type="password" dir="ltr" autoComplete="new-password" value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)} placeholder="كلمة مرور جديدة"
-              aria-label="كلمة المرور الجديدة" className={`${inputCls} text-left`} />
-            <button disabled={busy} onClick={changePassword} className={`${ghostCls} shrink-0`}>تغيير</button>
+          <div>
+            <label htmlFor="profile-rate" className="mb-1 flex items-center gap-1.5 font-black">
+              <Volume2 size={17} className="text-[var(--accent)]" /> سرعة صوت Hören: <span dir="ltr">{speechRate.toFixed(2)}×</span>
+            </label>
+            <input id="profile-rate" type="range" min={0.7} max={1.1} step={0.01} value={speechRate}
+              onChange={(e) => setSpeechRate(Number(e.target.value))} className="w-full accent-[var(--accent)]" />
+            <p className="text-sm font-bold text-[var(--dim)]">هذه السرعة تتحفظ في هاد الجهاز وتستعمل في تمارين الاستماع.</p>
           </div>
-          <p className="mt-2 text-sm font-bold text-[var(--dim)]">
-            إلا دخلتي بـ Google فقط، تقدر تعيّن كلمة مرور هنا وتستعملها مع بريدك أيضًا.
-          </p>
-        </div>
+        </SectionCard>
 
-        <div className="flex flex-wrap gap-2 border-t border-[var(--border)] pt-5">
-          <button onClick={onTrain} className={ghostCls}>واصل التدرب</button>
-          <button onClick={async () => { await sb.auth.signOut(); queryClient.invalidateQueries({ queryKey: ["state"] }); onAuth(); }}
-            className="flex items-center gap-2 rounded-full border border-[var(--terra)] px-5 py-3 font-black text-[var(--terra)]">
-            <LogOut size={17} /> تسجيل الخروج
-          </button>
-        </div>
+        <SectionCard icon={Palette} title="المظهر واللغة">
+          <div>
+            <span className="mb-1 block font-black">التصميم</span>
+            <Segmented label="التصميم" value={design} onChange={setDesign} options={[
+              { value: "classic", label: <><span aria-hidden="true" className="h-3.5 w-3.5 rounded-full bg-[#0B2D4E] ring-1 ring-black/10" /> التصميم الحالي</> },
+              { value: "peak", label: <><span aria-hidden="true" className="h-3.5 w-3.5 rounded-full bg-[#8E1224] ring-1 ring-black/10" /> عنابي الأطلس</> },
+            ]} />
+          </div>
+          <div>
+            <span className="mb-1 block font-black">الوضع</span>
+            <Segmented label="الوضع" value={theme} onChange={setTheme} options={[
+              { value: "light", label: <><Sun size={16} /> الوضع الأبيض</> },
+              { value: "dark", label: <><Moon size={16} /> الوضع الداكن</> },
+            ]} />
+          </div>
+          <div>
+            <span className="mb-1 flex items-center gap-1.5 font-black"><Languages size={17} className="text-[var(--accent)]" /> لغة الواجهة</span>
+            <Segmented label="لغة الواجهة" value={lang} onChange={setLang} options={[
+              { value: "ar", label: "العربية" },
+              { value: "de", label: <span data-no-translate>Deutsch</span> },
+            ]} />
+          </div>
+        </SectionCard>
+
+        <SectionCard icon={ShieldCheck} title="الأمان وكلمة المرور">
+          <div>
+            <label htmlFor="profile-password" className="mb-1 block font-black">تغيير كلمة المرور</label>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <input id="profile-password" type="password" dir="ltr" autoComplete="new-password" value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)} placeholder="كلمة مرور جديدة"
+                aria-label="كلمة المرور الجديدة" className={`${inputCls} text-left`} />
+              <button disabled={busy} onClick={changePassword} className={`${ghostCls} shrink-0`}>تغيير</button>
+            </div>
+            <p className="mt-2 text-sm font-bold leading-relaxed text-[var(--dim)]">
+              إلا دخلتي بـ Google فقط، تقدر تعيّن كلمة مرور هنا وتستعملها مع بريدك أيضًا.
+            </p>
+          </div>
+          <p className="flex items-start gap-2 rounded-2xl bg-[var(--surface2)] p-3 text-sm font-bold leading-relaxed text-[var(--dim)]">
+            <ShieldCheck size={18} className="mt-0.5 shrink-0 text-[var(--accent)]" />
+            بياناتك خاصة بيك وحدك، وكل طالب كيشوف تقدمه هو فقط.
+          </p>
+        </SectionCard>
       </div>
-    </section>
+
+      {msg && <p role="status" className="mt-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5 font-bold leading-relaxed shadow-sm">{msg}</p>}
+
+      <div className="mt-4 flex flex-col gap-3 rounded-[1.75rem] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm sm:flex-row sm:items-center sm:p-6">
+        <button disabled={busy} onClick={save} className={`${primaryCls} sm:w-auto sm:px-8`}>{busy ? "كنحفظو…" : "حفظ الإعدادات"}</button>
+        <button onClick={onTrain} className={ghostCls}>واصل التدرب</button>
+        <button onClick={async () => { await sb.auth.signOut(); queryClient.invalidateQueries({ queryKey: ["state"] }); onAuth(); }}
+          className="flex items-center justify-center gap-2 rounded-full border border-[var(--terra)] px-5 py-3 font-black text-[var(--terra)] transition hover:bg-[var(--terra-btn)]/10 sm:ms-auto">
+          <LogOut size={17} /> تسجيل الخروج
+        </button>
+      </div>
+      <p className="mt-3 px-2 text-center text-sm font-bold text-[var(--dim)]">
+        لحذف حسابك أو طلب نسخة من بياناتك، تواصل معنا من صفحة «اتصل بنا».
+      </p>
+    </div>
   );
 }
