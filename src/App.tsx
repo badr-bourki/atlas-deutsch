@@ -5,7 +5,7 @@ import {
   Library, NotebookPen, TrendingUp, Home, Dumbbell, Play, Square, Check,
   X, ChevronLeft, ChevronRight, Upload, Trash2, Sparkles, CalendarCheck, Stethoscope,
   Award, RotateCcw, Eye, EyeOff, FileText, Volume2, Brain, CalendarClock,
-  LayoutDashboard, Users, MessageCircle, Map as MapIcon, Menu, UserRound, ShieldCheck, Scale, Info, Mail, Settings2 as SettingsIcon, Sun, Moon, Route, GraduationCap, ListChecks, CircleHelp, UserRoundPlus,
+  LayoutDashboard, Users, MessageCircle, Map as MapIcon, Menu, UserRound, ShieldCheck, Scale, Info, Mail, Settings2 as SettingsIcon, Sun, Moon, Palette, Route, GraduationCap, ListChecks, CircleHelp, UserRoundPlus,
 } from "lucide-react";
 import { api, type ApiResponse } from "./api";
 import { AuthBar } from "./AuthBar";
@@ -129,6 +129,31 @@ export function App() {
     document.getElementById("theme-color-meta")?.setAttribute("content", next === "dark" ? "#06182b" : "#ffffff");
     try { localStorage.setItem("atlas-theme", next); } catch { /* ignore */ }
   };
+  // مظهر Atlas Peak الجديد خيار ثانٍ مستقل عن الوضع الأبيض/الداكن
+  const [design, setDesign] = useState<"classic" | "peak">(() =>
+    document.documentElement.dataset.design === "peak" ? "peak" : "classic");
+  const [designMenuOpen, setDesignMenuOpen] = useState(false);
+  const designMenuRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    document.documentElement.dataset.design = design;
+    document.documentElement.style.background = design === "peak"
+      ? (theme === "dark" ? "#071426" : "#fbf5e8")
+      : (theme === "dark" ? "#071c30" : "#ffffff");
+    try { localStorage.setItem("atlas-design", design); } catch { /* التفضيل يبقى لهذه الجلسة */ }
+  }, [design, theme]);
+  useEffect(() => {
+    if (!designMenuOpen) return;
+    const onPointer = (e: PointerEvent) => {
+      if (!designMenuRef.current?.contains(e.target as Node)) setDesignMenuOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setDesignMenuOpen(false); };
+    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [designMenuOpen]);
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["state"] });
 
   const go = (v: View) => { setView(v); setMenuOpen(false); window.scrollTo({ top: 0 }); if (v !== "mock") setMood("welcome"); };
@@ -177,9 +202,9 @@ export function App() {
       {/* شريط تنقل احترافي: زجاجي ثابت، شعار وروابط وحالة نشطة وإجراءات */}
       <header className="sticky top-0 z-40 pt-safe">
         <div className="mx-auto max-w-[1440px] px-3 pt-2 sm:px-5 lg:px-8">
-          <div className="nav-glass relative overflow-hidden rounded-3xl text-[var(--nav-text)] shadow-xl ring-1 ring-[var(--nav-border)]">
-            <div className="german-ribbon h-1" aria-hidden="true" />
-            <div className="flex items-center gap-2 px-3 py-2.5 sm:gap-3 sm:px-4">
+          <div className="nav-glass relative rounded-3xl text-[var(--nav-text)] shadow-xl ring-1 ring-[var(--nav-border)]">
+            <div className="german-ribbon h-1 rounded-t-3xl" aria-hidden="true" />
+            <div className="flex items-center gap-1.5 px-2 py-2.5 sm:gap-3 sm:px-4">
               <button onClick={() => go("home")} aria-label="Atlas Deutsch — الصفحة الرئيسية"
                 className="flex shrink-0 items-center text-start">
                 <BrandLockup size={44} tone={theme === "dark" ? "dark" : "light"} tagline="telc B1 · B2 Vorbereitung" hideTaglineOnMobile />
@@ -195,7 +220,7 @@ export function App() {
                 ))}
               </nav>
 
-              <div className="ms-auto flex shrink-0 items-center gap-1.5 lg:ms-0">
+              <div className="ms-auto flex shrink-0 items-center gap-1 sm:gap-1.5 lg:ms-0">
                 <div className="hidden items-center gap-0.5 rounded-full bg-[var(--nav-chip)] p-1 min-[420px]:flex" role="group" aria-label="اختيار المستوى">
                   {(["B1", "B2"] as Level[]).map((l) => (
                     <button key={l} onClick={() => setLevel(l)} aria-pressed={level === l}
@@ -210,13 +235,43 @@ export function App() {
                   <span className="rounded-full bg-white/25 px-1.5 text-[10px] font-black">قريبًا</span>
                 </button>
                 <button onClick={() => startLevel(level)}
-                  className="hidden items-center gap-1 rounded-full bg-[var(--terra-btn)] px-4 py-2 text-sm font-black text-white shadow transition hover:brightness-110 xl:flex">
+                  className="hidden items-center gap-1 rounded-full bg-[var(--terra-btn)] px-4 py-2 text-sm font-black text-white shadow transition hover:brightness-110 2xl:flex">
                   ابدأ {level} <ChevronLeft size={16} strokeWidth={2.4} />
                 </button>
                 <button onClick={() => go("auth")} aria-label="تسجيل الدخول أو إنشاء حساب"
                   className="hidden h-10 items-center gap-1.5 rounded-full bg-[var(--nav-chip)] px-3 text-sm font-black transition hover:bg-[var(--nav-chip-hover)] min-[1600px]:flex">
                   <UserRound size={18} /> <span className="hidden md:inline">حسابي</span>
                 </button>
+                <div ref={designMenuRef} className="relative shrink-0">
+                  <button onClick={() => setDesignMenuOpen((v) => !v)} aria-expanded={designMenuOpen}
+                    aria-haspopup="menu" aria-label="المظهر: اختيار التصميم"
+                    className="flex h-10 items-center gap-1.5 rounded-full bg-[var(--nav-chip)] px-2.5 text-sm font-black transition hover:bg-[var(--nav-chip-hover)] sm:px-3.5">
+                    <Palette size={18} /> <span className="hidden min-[430px]:inline">المظهر</span>
+                  </button>
+                  {designMenuOpen && (
+                    <div role="menu" aria-label="اختيار مظهر الموقع"
+                      className="pop-in absolute end-0 top-[calc(100%+0.6rem)] z-50 w-64 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-2 text-[var(--text)] shadow-2xl">
+                      {([
+                        { value: "classic", label: "التصميم الحالي", desc: "الهوية والمظهر المعتادان" },
+                        { value: "peak", label: "Atlas Peak الجديد", desc: "بطاقات ملونة وأقواس وزليج" },
+                      ] as const).map((option) => (
+                        <button key={option.value} role="menuitemradio" aria-checked={design === option.value}
+                          onClick={() => { setDesign(option.value); setDesignMenuOpen(false); }}
+                          className={`flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-start transition ${design === option.value ? "bg-[var(--surface2)] ring-1 ring-[var(--gold)]" : "hover:bg-[var(--surface2)]"}`}>
+                          <span className="flex shrink-0 -space-x-1" dir="ltr" aria-hidden="true">
+                            <span className={`h-5 w-5 rounded-full ring-2 ring-[var(--surface)] ${option.value === "peak" ? "bg-[#0E7A5E]" : "bg-[#0B2D4E]"}`} />
+                            <span className={`h-5 w-5 rounded-full ring-2 ring-[var(--surface)] ${option.value === "peak" ? "bg-[#E9B44C]" : "bg-[#C85A3C]"}`} />
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <b className="block">{option.label}</b>
+                            <span className="block text-xs font-bold text-[var(--dim)]">{option.desc}</span>
+                          </span>
+                          {design === option.value && <Check size={19} className="shrink-0 text-[var(--accent)]" aria-label="المختار" />}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
                 <button onClick={toggleTheme} aria-pressed={theme === "dark"}
                   aria-label={theme === "dark" ? "التبديل إلى الوضع الأبيض" : "التبديل إلى الوضع الداكن"}
                   title={theme === "dark" ? "الوضع الأبيض" : "الوضع الداكن"}
@@ -511,7 +566,7 @@ function HomeView({ level, data, go, startLevel, goSection }: {
     },
   ];
   return (
-    <div className="pop-in">
+    <div className="pop-in peak-home">
       <PanoramicHero level={level} started={started} onStart={startLevel} onWatchFilm={() => setFilmOpen(true)} />
       <PromoFilmModal open={filmOpen} onClose={() => setFilmOpen(false)}
         onStart={startLevel} onOpenCommunity={() => go("community")} />
@@ -563,7 +618,7 @@ function HomeView({ level, data, go, startLevel, goSection }: {
           const done = sectionDoneCount(data, level, s.name);
           return (
             <button key={s.name} onClick={() => goSection(s.name)}
-              className="arch border border-[var(--border)] bg-[var(--surface)] p-5 pt-7 text-start shadow-sm transition hover:shadow-md">
+              className="peak-section-card arch border border-[var(--border)] bg-[var(--surface)] p-5 pt-7 text-start shadow-sm transition hover:shadow-md">
               <span className="flex h-12 w-12 items-center justify-center rounded-2xl text-white shadow" style={{ background: SECTION_COLOR[s.name] }}>
                 <Icon size={24} />
               </span>
@@ -581,7 +636,7 @@ function HomeView({ level, data, go, startLevel, goSection }: {
           );
         })}
         <button onClick={() => go("redemittel")}
-          className="arch border border-[var(--border)] bg-[var(--surface)] p-5 pt-7 text-start shadow-sm transition hover:shadow-md">
+          className="peak-section-card arch border border-[var(--border)] bg-[var(--surface)] p-5 pt-7 text-start shadow-sm transition hover:shadow-md">
           <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--terra-btn)] text-white">
             <Sparkles size={24} />
           </span>
@@ -817,7 +872,7 @@ function DashboardView({ level, data, go, openExercise, startLevel }: {
     { view: "community", label: "المجتمع وواتساب", desc: "تعاون واستفسارات — المجموعة قريبًا", icon: Users },
   ];
   return (
-    <div className="pop-in pt-4">
+    <div className="pop-in peak-dashboard pt-4">
       <div className="flex flex-wrap items-center gap-3">
         <Lion mood={started ? "encourage" : "welcome"} size={76} />
         <div className="min-w-0 flex-1">
@@ -839,7 +894,7 @@ function DashboardView({ level, data, go, openExercise, startLevel }: {
       </div>
 
       {/* الجاهزية 300 نقطة */}
-      <section className="zellige mt-5 rounded-[2rem] bg-[var(--panel)] p-5 text-[var(--panel-text)] shadow-xl sm:p-7">
+      <section className="peak-readiness zellige mt-5 rounded-[2rem] bg-[var(--panel)] p-5 text-[var(--panel-text)] shadow-xl sm:p-7">
         <h2 className="font-display text-2xl font-black">جاهزيتك للامتحان — 300 نقطة</h2>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <div className="rounded-3xl bg-white/10 p-4">
