@@ -18,6 +18,12 @@ import { EXTRA_B1_C } from "./extra-b1-c";
 import { EXTRA_HOEREN_D } from "./extra-hoeren-d";
 import { EXTRA_LESEN_SPRACH_E } from "./extra-lesen-sprach-e";
 import { EXTRA_FRIEND_F, EXTRA_FRIEND_F_SPEAKING, EXTRA_FRIEND_F_WRITING } from "./extra-friend-f";
+import { EXTRA_FRIEND_G1 } from "./extra-friend-g1";
+import { EXTRA_FRIEND_G2 } from "./extra-friend-g2";
+import { EXTRA_FRIEND_G3 } from "./extra-friend-g3";
+import { EXTRA_FRIEND_G4 } from "./extra-friend-g4";
+import { EXTRA_FRIEND_G5_SPEAKING, EXTRA_FRIEND_G5_WRITING } from "./extra-friend-g5";
+import { EXTRA_FRIEND_G6 } from "./extra-friend-g6";
 export { MEMO_PACKS_B1, type MemoPack } from "./batch-b1-4";
 export type Level = "B1" | "B2";
 export type Section = "Lesen" | "Sprachbausteine" | "Hören" | "Schreiben" | "Sprechen";
@@ -490,6 +496,8 @@ EXERCISES.push(...EXTRA_LESEN_B2_A, ...EXTRA_LESEN_SPRACH_B2_B, ...EXTRA_B1_C, .
 // وB1 Lesen Teil 1 ‏(4) وTeil 2 ‏(6) وSprachbausteine Teil 1 ‏(6).
 EXERCISES.push(...EXTRA_LESEN_SPRACH_E);
 EXERCISES.push(...EXTRA_FRIEND_F);
+// دفعة ثانية من مواضيع الصديق بنصوص أصلية مختلفة — 60 تمرينًا و450 سؤالًا.
+EXERCISES.push(...EXTRA_FRIEND_G1, ...EXTRA_FRIEND_G2, ...EXTRA_FRIEND_G3, ...EXTRA_FRIEND_G4, ...EXTRA_FRIEND_G6);
 
 // توزيع موضع الجواب الصحيح في أسئلة الخيارات الثلاثة: في البيانات الخام
 // الجواب غالبًا هو الأول، فكنخلطو الخيارات بترتيب ثابت لكل تمرين وسؤال
@@ -611,6 +619,7 @@ WRITING_TASKS.push(...BATCH5_WRITING);
 WRITING_TASKS.push(...EXTRA_WRITING_B1);
 WRITING_TASKS.push(...EXTRA_WRITING_B1_2, ...EXTRA_WRITING_B2);
 WRITING_TASKS.push(...EXTRA_FRIEND_F_WRITING);
+WRITING_TASKS.push(...EXTRA_FRIEND_G5_WRITING);
 
 export const SPEAKING_CARDS: SpeakingCard[] = [
   {
@@ -714,6 +723,7 @@ SPEAKING_CARDS.push(...BATCH5_SPEAKING);
 SPEAKING_CARDS.push(...EXTRA_SPEAKING_B1, ...EXTRA_SPEAKING_B2);
 SPEAKING_CARDS.push(...EXTRA_SPEAKING_B1_2, ...EXTRA_SPEAKING_B2_2);
 SPEAKING_CARDS.push(...EXTRA_FRIEND_F_SPEAKING);
+SPEAKING_CARDS.push(...EXTRA_FRIEND_G5_SPEAKING);
 
 export const REDEMITTEL: { groupAr: string; groupDe: string; phrases: { de: string; ar: string }[] }[] = [
   { groupAr: "إبداء الرأي", groupDe: "Meinung äußern", phrases: [
