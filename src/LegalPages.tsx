@@ -117,7 +117,7 @@ export function InfoPageView({ page, onCommunity, onTrain }: {
       <Section title="مجموعة المجتمع">
         <p>أسرع طريق للتعاون والاستفسارات وشركاء Sprechen هي مجموعة واتساب. المجموعة قيد الإنشاء، والرابط غادي يظهر هنا وفي صفحة المجتمع فور جاهزيته.</p>
         <button onClick={onCommunity}
-          className="mt-2 flex items-center gap-2 rounded-full bg-[#1faa59] px-6 py-3 font-black text-white shadow">
+          className="mt-2 flex items-center gap-2 rounded-full bg-[#147a3f] px-6 py-3 font-black text-white shadow">
           <MessageCircle size={19} /> صفحة المجتمع وواتساب
           <span className="rounded-full bg-white/25 px-2 text-xs">قريبًا</span>
         </button>

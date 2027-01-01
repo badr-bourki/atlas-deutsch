@@ -589,7 +589,7 @@ function AtlasPanel({ level, sectionDe, titleAr, hints, hintKey, answered, conte
                   placeholder="مثال: شنو معنى هاد الكلمة؟ علاش الفعل في الآخر؟"
                   className="min-w-0 flex-1 rounded-full border border-[var(--border)] bg-[var(--surface)] px-4 py-3 font-bold outline-none focus:border-[var(--accent)]" />
                 <button type="submit" disabled={ask.isPending} aria-label="أرسل سؤالك لأطلس"
-                  className="flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--terra)] px-5 py-3 font-black text-white disabled:opacity-40">
+                  className="flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--terra-btn)] px-5 py-3 font-black text-white disabled:opacity-40">
                   <Send size={17} className="-scale-x-100" /> سول
                 </button>
               </form>
@@ -662,7 +662,7 @@ export function ExerciseAssistant({ exercise, answers, checked, hintedQuestions,
               <button key={i} onClick={() => { setQi(i); onHighlight(null); }} aria-pressed={i === qi}
                 aria-label={`مساعدة في السؤال ${i + 1}${hintedQuestions.has(i) ? " (استعملت فيه تلميحًا)" : ""}`}
                 className={`flex h-10 min-w-10 items-center justify-center gap-0.5 rounded-full px-2 font-black ${
-                  i === qi ? "bg-[var(--terra)] text-white" : "border border-[var(--border)] bg-[var(--surface)]"}`}>
+                  i === qi ? "bg-[var(--terra-btn)] text-white" : "border border-[var(--border)] bg-[var(--surface)]"}`}>
                 {i + 1}
                 {answers[i] !== null && answers[i] !== undefined && <Check size={13} />}
                 {hintedQuestions.has(i) && <Lightbulb size={13} className={i === qi ? "text-[var(--gold)]" : "text-[var(--terra)]"} />}

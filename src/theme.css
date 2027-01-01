@@ -14,8 +14,12 @@
   --font-sans: "IBM Plex Sans Arabic", "Plus Jakarta Sans", system-ui, sans-serif;
 }
 
-:root {
-  color-scheme: light dark;
+/* الوضع الأبيض هو الأساس، والداكن عبر data-theme على html.
+   سكربت صغير في index.html يضبطه قبل أول رسم من اختيار الطالب المحفوظ
+   أو تفضيل النظام، فلا وميض. كل الألوان متغيرات حتى يتبدل الموقع كله معًا،
+   وبدرجات محسوبة التباين: لا نص أبيض على خلفية فاتحة أبدًا. */
+:root, :root[data-theme="light"] {
+  color-scheme: light;
   /* لوحة Atlas Peak */
   --brand-night: #0B2D4E;
   --brand-emerald: #0E7A5E;
@@ -23,23 +27,36 @@
   --brand-gold: #E9B44C;
   --brand-sand: #F3E8D3;
   --brand-peach: #F8C9A6;
-  --bg: #f7efe0;
-  --surface: #fffdf8;
-  --surface2: #F3E8D3;
-  --text: #14304a;
-  --dim: #55656e;
-  --border: #e2cda6;
-  --accent: #0E7A5E;
-  --on-accent: #fff8ec;
-  --terra: #B44A2E; /* درجة أغمق من تراكوتا الهوية لتباين النص والأزرار */
+  /* وضع أبيض نظيف: خلفية بيضاء، بطاقات بيضاء بحدود رملية وظلال خفيفة،
+     ونص أزرق ليلي. التباينات مقاسة: النص 14:1، الثانوي 7.3:1. */
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --surface2: #f6efe1;
+  --text: #0B2D4E;
+  --dim: #46586a;
+  --border: #e2d3b4;
+  --accent: #0B6B52;
+  --on-accent: #ffffff;
+  --terra: #A93F24; /* نص تراكوتا على الأبيض: 6.1:1 */
+  --terra-btn: #A93F24; /* خلفية زر بنص أبيض: 6.1:1 */
   --gold: #E9B44C;
   --night: #0B2D4E;
-  --sky: #146b7a;
+  --sky: #0F5E6E;
   --plum: #8a2f4b;
   --panel: #0B2D4E;
   --panel-text: #F3E8D3;
-  --good: #1e9e6a;
-  --bad: #c0392b;
+  --good: #177245;
+  --good-btn: #177245;
+  --bad: #b3261e;
+  --bad-btn: #b3261e;
+  --dim-btn: #46586a;
+  --focus: #0B6B52;
+  /* شريط تنقل أبيض زجاجي في الوضع الفاتح */
+  --nav-bg: rgba(255, 255, 255, 0.9);
+  --nav-text: #0B2D4E;
+  --nav-chip: rgba(11, 45, 78, 0.07);
+  --nav-chip-hover: rgba(11, 45, 78, 0.13);
+  --nav-border: rgba(11, 45, 78, 0.12);
   --radius: 16px;
   --space-surface: var(--surface);
   --space-surface-alt: var(--surface2);
@@ -48,29 +65,60 @@
   --space-accent: var(--accent);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #081e33;
-    --surface: #0f2c47;
-    --surface2: #173a5c;
-    --text: #F3E8D3;
-    --dim: #b9c6cf;
-    --border: #2b4c6e;
-    --accent: #E9B44C;
-    --on-accent: #0B2D4E;
-    --terra: #e07a4e;
-    --gold: #E9B44C;
-    --panel: #06182b;
-    --panel-text: #F3E8D3;
-  }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #071c30;
+  --surface: #0e2a44;
+  --surface2: #163653;
+  --text: #F3E8D3;
+  --dim: #c2d0da;
+  --border: #2b4c6e;
+  --accent: #E9B44C;
+  --on-accent: #0B2D4E;
+  --terra: #e07a4e; /* نص تراكوتا فاتح على الأسطح الداكنة */
+  --terra-btn: #B44A2E; /* خلفية زر بنص أبيض: 5.3:1 */
+  --gold: #E9B44C;
+  --sky: #4fb3c4;
+  --plum: #a83e63;
+  --panel: #06182b;
+  --panel-text: #F3E8D3;
+  --good: #3ecf8e;
+  --good-btn: #177245;
+  --bad: #ff8a75;
+  --bad-btn: #b3261e;
+  --dim-btn: #5b7183;
+  --focus: #E9B44C;
+  /* شريط تنقل أزرق ليلي زجاجي في الوضع الداكن */
+  --nav-bg: rgba(6, 24, 43, 0.9);
+  --nav-text: #F3E8D3;
+  --nav-chip: rgba(255, 255, 255, 0.1);
+  --nav-chip-hover: rgba(255, 255, 255, 0.18);
+  --nav-border: rgba(255, 255, 255, 0.12);
 }
 
 body {
   font-family: var(--font-sans);
   background-color: var(--bg);
   background-image:
-    radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--brand-terra) 13%, transparent) 1px, transparent 0);
+    radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--brand-terra) 10%, transparent) 1px, transparent 0);
   background-size: 26px 26px;
+  transition: background-color .25s ease, color .25s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  body { transition: none; }
+}
+/* الحقول تتبع الوضعين دائمًا: نص داكن على أبيض، ورملي على داكن */
+input, textarea, select {
+  color: var(--text);
+  background-color: var(--surface);
+}
+input::placeholder, textarea::placeholder {
+  color: var(--dim);
+  opacity: 0.9;
+}
+::selection {
+  background: var(--gold);
+  color: #1e2a22;
 }
 
 /* زخرفة زليج خفيفة جدًا: نجمة ثمانية مكررة بشفافية منخفضة */
@@ -202,14 +250,14 @@ button[class*="rounded-2xl"]:not(:disabled):active { transform: scale(.995); }
   .film-scene, .film-row { animation: none; }
 }
 
-/* شريط تنقل زجاجي: أزرق ليلي يكسر هيمنة الأخضر، بشفافية وتشويش خلفي */
+/* شريط تنقل زجاجي يتبع الوضع: أبيض في الفاتح وأزرق ليلي في الداكن */
 .nav-glass {
-  background: color-mix(in srgb, var(--panel) 88%, transparent);
+  background: var(--nav-bg);
   backdrop-filter: blur(14px) saturate(1.2);
   -webkit-backdrop-filter: blur(14px) saturate(1.2);
 }
 :focus-visible {
-  outline: 3px solid var(--gold);
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
 

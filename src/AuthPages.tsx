@@ -222,7 +222,7 @@ export function AuthPage({ initialMode, onTrain, onProfile }: {
         </div>
 
         {msg && (
-          <p role="status" className={`mt-4 flex items-start gap-2 rounded-2xl p-3 font-bold leading-relaxed ${ok ? "bg-[var(--accent)]/12 text-[var(--accent)]" : "bg-[var(--terra)]/12 text-[var(--terra)]"}`}>
+          <p role="status" className={`mt-4 flex items-start gap-2 rounded-2xl p-3 font-bold leading-relaxed ${ok ? "bg-[var(--accent)]/12 text-[var(--accent)]" : "bg-[var(--terra-btn)]/12 text-[var(--terra)]"}`}>
             {ok && <CheckCircle2 size={20} className="mt-0.5 shrink-0" />} {msg}
           </p>
         )}

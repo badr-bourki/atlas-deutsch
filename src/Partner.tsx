@@ -423,7 +423,7 @@ export function PartnerView({ level, data, setMood, onSaved, goSprechen }: {
               <span className="block text-sm opacity-85">موضوع من محاور telc العشرة، مع تصحيح لطيف بالدارجة بعد كل دور.</span>
             </button>
             <button onClick={() => setMode("exam")} aria-pressed={mode === "exam"}
-              className={`rounded-3xl p-4 text-start ${mode === "exam" ? "bg-[var(--terra)] text-white" : "border border-[var(--border)] bg-[var(--surface)]"}`}>
+              className={`rounded-3xl p-4 text-start ${mode === "exam" ? "bg-[var(--terra-btn)] text-white" : "border border-[var(--border)] bg-[var(--surface)]"}`}>
               <Timer size={22} />
               <span className="mt-1 block font-black">محاكاة امتحان {level}</span>
               <span className="block text-sm opacity-90">
@@ -497,7 +497,7 @@ export function PartnerView({ level, data, setMood, onSaved, goSprechen }: {
           </section>
 
           <button onClick={start}
-            className="mt-4 w-full rounded-full bg-[var(--terra)] py-4 text-lg font-black text-white shadow">
+            className="mt-4 w-full rounded-full bg-[var(--terra-btn)] py-4 text-lg font-black text-white shadow">
             {mode === "exam" ? `ابدأ محاكاة الشفهي ${level} مع ياسمين` : `ابدأ المحادثة — ${theme?.themeAr ?? ""}`}
           </button>
           <button onClick={goSprechen} className="mt-2 w-full rounded-full border border-[var(--border)] bg-[var(--surface)] py-3 font-black">
@@ -647,7 +647,7 @@ export function PartnerView({ level, data, setMood, onSaved, goSprechen }: {
                     aria-label={listening ? "إيقاف الميكروفون" : micSupported ? "تكلّم بالألمانية بالميكروفون" : "الميكروفون غير مدعوم في هذا المتصفح"}
                     aria-pressed={listening}
                     className={`flex h-16 w-16 shrink-0 flex-col items-center justify-center rounded-full text-white shadow-lg transition ${
-                      listening ? "animate-pulse bg-[var(--bad)]" : micSupported ? "bg-[var(--terra)]" : "bg-[var(--dim)]"
+                      listening ? "animate-pulse bg-[var(--bad-btn)]" : micSupported ? "bg-[var(--terra-btn)]" : "bg-[var(--dim-btn)]"
                     }`}>
                     {listening ? <Square size={24} /> : <Mic size={26} />}
                     <span className="text-[10px] font-black">{listening ? "وقّف" : "تكلّم"}</span>
@@ -683,7 +683,7 @@ export function PartnerView({ level, data, setMood, onSaved, goSprechen }: {
                   )}
                   {mode === "exam" && teil < 3 && (
                     <button onClick={nextTeil} disabled={turn.isPending}
-                      className="flex items-center gap-1 rounded-full bg-[var(--terra)] px-4 py-2 font-black text-white disabled:opacity-40">
+                      className="flex items-center gap-1 rounded-full bg-[var(--terra-btn)] px-4 py-2 font-black text-white disabled:opacity-40">
                       انتقل إلى Teil {teil + 1} <ChevronLeft size={16} />
                     </button>
                   )}
@@ -724,7 +724,7 @@ export function PartnerView({ level, data, setMood, onSaved, goSprechen }: {
                       <span dir="ltr">{Math.round(c.score15 * 10) / 10}/15</span>
                     </div>
                     <div className="mt-1 h-2.5 overflow-hidden rounded-full bg-[var(--surface2)]" dir="ltr">
-                      <div className="h-full rounded-full bg-[var(--terra)]" style={{ width: `${(c.score15 / 15) * 100}%` }} />
+                      <div className="h-full rounded-full bg-[var(--terra-btn)]" style={{ width: `${(c.score15 / 15) * 100}%` }} />
                     </div>
                     <p className="mt-1 text-sm font-bold leading-relaxed text-[var(--dim)]">{c.commentAr}</p>
                   </div>
@@ -795,7 +795,7 @@ export function PartnerView({ level, data, setMood, onSaved, goSprechen }: {
               </p>
               <div className="mt-4 flex flex-wrap gap-2">
                 <button onClick={() => { setPhase("setup"); setMessages([]); setEvalFb(null); if (mode === "exam") setCards(pickCards(level)); }}
-                  className="flex items-center gap-2 rounded-full bg-[var(--terra)] px-5 py-3 font-black text-white">
+                  className="flex items-center gap-2 rounded-full bg-[var(--terra-btn)] px-5 py-3 font-black text-white">
                   <RotateCcw size={17} /> جلسة جديدة
                 </button>
                 <button onClick={goSprechen} className="rounded-full border border-[var(--border)] bg-[var(--surface2)] px-5 py-3 font-black">

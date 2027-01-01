@@ -4,7 +4,23 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#0B2D4E" />
+    <meta name="theme-color" id="theme-color-meta" content="#ffffff" />
+    <script>
+      // الوضع الأبيض/الداكن قبل أول رسم: اختيار الطالب المحفوظ أولًا، ثم تفضيل النظام.
+      (function () {
+        var t = "light";
+        try {
+          t = localStorage.getItem("atlas-theme");
+          if (t !== "light" && t !== "dark") {
+            t = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+          }
+        } catch (e) { t = "light"; }
+        document.documentElement.dataset.theme = t;
+        document.documentElement.style.background = t === "dark" ? "#071c30" : "#ffffff";
+        var m = document.getElementById("theme-color-meta");
+        if (m) m.setAttribute("content", t === "dark" ? "#06182b" : "#ffffff");
+      })();
+    </script>
     <link rel="canonical" href="https://atlas-deutsch.vercel.app/" />
     <meta name="description" content="Atlas Deutsch — التحضير لامتحان telc B1 وB2 بنظام الامتحان نفسه وبشرح الدارجة المغربية: Lesen، Sprachbausteine، Hören، Schreiben، Sprechen ومحاكاة كاملة." />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />

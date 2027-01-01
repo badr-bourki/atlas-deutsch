@@ -5,7 +5,7 @@ import {
   Library, NotebookPen, TrendingUp, Home, Dumbbell, Play, Square, Check,
   X, ChevronLeft, ChevronRight, Upload, Trash2, Sparkles, CalendarCheck, Stethoscope,
   Award, RotateCcw, Eye, EyeOff, FileText, Volume2, Brain, CalendarClock,
-  LayoutDashboard, Users, MessageCircle, Map as MapIcon, Menu, UserRound, ShieldCheck, Scale, Info, Mail, Settings2 as SettingsIcon,
+  LayoutDashboard, Users, MessageCircle, Map as MapIcon, Menu, UserRound, ShieldCheck, Scale, Info, Mail, Settings2 as SettingsIcon, Sun, Moon, Route, GraduationCap, ListChecks, CircleHelp, UserRoundPlus,
 } from "lucide-react";
 import { api, type ApiResponse } from "./api";
 import { AuthBar } from "./AuthBar";
@@ -117,6 +117,17 @@ export function App() {
   const [sprechenCardId, setSprechenCardId] = useState<string | null>(null);
   const [mood, setMood] = useState<LionMood>("welcome");
   const [menuOpen, setMenuOpen] = useState(false);
+  // الوضع الأبيض/الداكن: القيمة الابتدائية من سكربت index.html (اختيار محفوظ أو تفضيل النظام)
+  const [theme, setTheme] = useState<"light" | "dark">(() =>
+    document.documentElement.dataset.theme === "dark" ? "dark" : "light");
+  const toggleTheme = () => {
+    const next = theme === "dark" ? "light" : "dark";
+    setTheme(next);
+    document.documentElement.dataset.theme = next;
+    document.documentElement.style.background = next === "dark" ? "#071c30" : "#ffffff";
+    document.getElementById("theme-color-meta")?.setAttribute("content", next === "dark" ? "#06182b" : "#ffffff");
+    try { localStorage.setItem("atlas-theme", next); } catch { /* ignore */ }
+  };
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["state"] });
 
   const go = (v: View) => { setView(v); setMenuOpen(false); window.scrollTo({ top: 0 }); if (v !== "mock") setMood("welcome"); };
@@ -166,72 +177,78 @@ export function App() {
       {/* شريط تنقل احترافي: زجاجي ثابت، شعار وروابط وحالة نشطة وإجراءات */}
       <header className="sticky top-0 z-40 pt-safe">
         <div className="mx-auto max-w-[1440px] px-3 pt-2 sm:px-5 lg:px-8">
-          <div className="nav-glass relative overflow-hidden rounded-3xl text-[var(--panel-text)] shadow-xl ring-1 ring-white/10">
+          <div className="nav-glass relative overflow-hidden rounded-3xl text-[var(--nav-text)] shadow-xl ring-1 ring-[var(--nav-border)]">
             <div className="german-ribbon h-1" aria-hidden="true" />
             <div className="flex items-center gap-2 px-3 py-2.5 sm:gap-3 sm:px-4">
               <button onClick={() => go("home")} aria-label="Atlas Deutsch — الصفحة الرئيسية"
                 className="flex shrink-0 items-center text-start">
-                <BrandLockup size={44} tone="dark" tagline="telc B1 · B2 Vorbereitung" hideTaglineOnMobile />
+                <BrandLockup size={44} tone={theme === "dark" ? "dark" : "light"} tagline="telc B1 · B2 Vorbereitung" hideTaglineOnMobile />
               </button>
 
               <nav className="mx-auto hidden items-center gap-0.5 lg:flex" aria-label="التنقل الرئيسي">
                 {desktopNav.map((n) => (
                   <button key={n.view} onClick={() => go(n.view)} aria-current={view === n.view ? "page" : undefined}
                     className={`${n.cls} relative flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-2 text-sm font-black transition xl:px-3.5 ${
-                      view === n.view ? "bg-[var(--gold)] text-[#1e2a22] shadow" : "opacity-90 hover:bg-white/10 hover:opacity-100"}`}>
+                      view === n.view ? "bg-[var(--gold)] text-[#1e2a22] shadow" : "opacity-90 hover:bg-[var(--nav-chip-hover)] hover:opacity-100"}`}>
                     <n.icon size={17} strokeWidth={2.2} /> {n.label}
                   </button>
                 ))}
               </nav>
 
               <div className="ms-auto flex shrink-0 items-center gap-1.5 lg:ms-0">
-                <div className="flex items-center gap-0.5 rounded-full bg-white/10 p-1" role="group" aria-label="اختيار المستوى">
+                <div className="hidden items-center gap-0.5 rounded-full bg-[var(--nav-chip)] p-1 min-[420px]:flex" role="group" aria-label="اختيار المستوى">
                   {(["B1", "B2"] as Level[]).map((l) => (
                     <button key={l} onClick={() => setLevel(l)} aria-pressed={level === l}
-                      className={`rounded-full px-3 py-1 font-black transition ${level === l ? "bg-[var(--gold)] text-[#1e2a22]" : "text-[var(--panel-text)] hover:bg-white/10"}`}>
+                      className={`rounded-full px-3 py-1 font-black transition ${level === l ? "bg-[var(--gold)] text-[#1e2a22]" : "text-[var(--nav-text)] hover:bg-[var(--nav-chip-hover)]"}`}>
                       {l}
                     </button>
                   ))}
                 </div>
                 <button onClick={() => go("community")} aria-label="مجموعة Atlas Deutsch على واتساب — تعاون واستفسارات، قريبًا"
-                  className="hidden items-center gap-1.5 rounded-full bg-[#1faa59] px-3.5 py-2 text-sm font-black text-white shadow transition hover:bg-[#178a47] sm:flex">
+                  className="hidden items-center gap-1.5 rounded-full bg-[#147a3f] px-3.5 py-2 text-sm font-black text-white shadow transition hover:bg-[#0f6534] sm:flex">
                   <MessageCircle size={17} strokeWidth={2.2} /> واتساب
                   <span className="rounded-full bg-white/25 px-1.5 text-[10px] font-black">قريبًا</span>
                 </button>
                 <button onClick={() => startLevel(level)}
-                  className="hidden items-center gap-1 rounded-full bg-[var(--terra)] px-4 py-2 text-sm font-black text-white shadow transition hover:brightness-110 xl:flex">
+                  className="hidden items-center gap-1 rounded-full bg-[var(--terra-btn)] px-4 py-2 text-sm font-black text-white shadow transition hover:brightness-110 xl:flex">
                   ابدأ {level} <ChevronLeft size={16} strokeWidth={2.4} />
                 </button>
                 <button onClick={() => go("auth")} aria-label="تسجيل الدخول أو إنشاء حساب"
-                  className="hidden h-10 items-center gap-1.5 rounded-full bg-white/10 px-3 text-sm font-black transition hover:bg-white/20 min-[1600px]:flex">
+                  className="hidden h-10 items-center gap-1.5 rounded-full bg-[var(--nav-chip)] px-3 text-sm font-black transition hover:bg-[var(--nav-chip-hover)] min-[1600px]:flex">
                   <UserRound size={18} /> <span className="hidden md:inline">حسابي</span>
+                </button>
+                <button onClick={toggleTheme} aria-pressed={theme === "dark"}
+                  aria-label={theme === "dark" ? "التبديل إلى الوضع الأبيض" : "التبديل إلى الوضع الداكن"}
+                  title={theme === "dark" ? "الوضع الأبيض" : "الوضع الداكن"}
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--nav-chip)] transition hover:bg-[var(--nav-chip-hover)]">
+                  {theme === "dark" ? <Sun size={19} /> : <Moon size={19} />}
                 </button>
                 <button onClick={() => setMenuOpen((v) => !v)} aria-expanded={menuOpen}
                   aria-label={menuOpen ? "إغلاق قائمة التنقل" : "فتح قائمة التنقل"}
-                  className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 transition hover:bg-white/20 lg:hidden">
+                  className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--nav-chip)] transition hover:bg-[var(--nav-chip-hover)] lg:hidden">
                   {menuOpen ? <X size={21} /> : <Menu size={21} />}
                 </button>
               </div>
             </div>
 
             {menuOpen && (
-              <nav className="pop-in border-t border-white/10 px-3 pb-4 pt-3 lg:hidden" aria-label="قائمة التنقل">
+              <nav className="pop-in border-t border-[var(--nav-border)] px-3 pb-4 pt-3 lg:hidden" aria-label="قائمة التنقل">
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                   {menuNav.map((n) => (
                     <button key={n.view} onClick={() => go(n.view)} aria-current={view === n.view ? "page" : undefined}
                       className={`flex items-center gap-2 rounded-2xl px-3 py-2.5 text-start text-sm font-black transition ${
-                        view === n.view ? "bg-[var(--gold)] text-[#1e2a22]" : "bg-white/10 hover:bg-white/15"}`}>
+                        view === n.view ? "bg-[var(--gold)] text-[#1e2a22]" : "bg-[var(--nav-chip)] hover:bg-[var(--nav-chip-hover)]"}`}>
                       <n.icon size={18} strokeWidth={2.2} className="shrink-0" /> {n.label}
                     </button>
                   ))}
                 </div>
                 <div className="mt-3 flex flex-wrap gap-2">
                   <button onClick={() => startLevel(level)}
-                    className="flex items-center gap-1 rounded-full bg-[var(--terra)] px-5 py-2.5 font-black text-white shadow">
+                    className="flex items-center gap-1 rounded-full bg-[var(--terra-btn)] px-5 py-2.5 font-black text-white shadow">
                     ابدأ تدريب {level} <ChevronLeft size={17} />
                   </button>
                   <button onClick={() => go("community")} aria-label="مجموعة Atlas Deutsch على واتساب — قريبًا"
-                    className="flex items-center gap-1.5 rounded-full bg-[#1faa59] px-5 py-2.5 font-black text-white shadow">
+                    className="flex items-center gap-1.5 rounded-full bg-[#147a3f] px-5 py-2.5 font-black text-white shadow">
                     <MessageCircle size={18} /> مجموعة واتساب
                     <span className="rounded-full bg-white/25 px-1.5 text-[10px] font-black">قريبًا</span>
                   </button>
@@ -317,7 +334,7 @@ export function App() {
               <h2 className="font-black text-[var(--gold)]">ابدأ دابا</h2>
               <div className="mt-3 flex flex-wrap gap-2">
                 <button onClick={() => startLevel("B1")} className="rounded-full bg-[var(--gold)] px-5 py-3 font-black text-[#1e2a22] shadow">ابدأ B1</button>
-                <button onClick={() => startLevel("B2")} className="rounded-full bg-[var(--terra)] px-5 py-3 font-black text-white shadow">ابدأ B2</button>
+                <button onClick={() => startLevel("B2")} className="rounded-full bg-[var(--terra-btn)] px-5 py-3 font-black text-white shadow">ابدأ B2</button>
               </div>
               <div className="mt-3">
                 <WhatsAppButton onOpenCommunity={() => go("community")} />
@@ -346,12 +363,12 @@ export function App() {
 
       {/* تنقّل سفلي للهاتف */}
       <nav className="fixed inset-x-0 bottom-0 z-30 md:hidden" aria-label="التنقل السفلي">
-        <div className="pb-safe bg-[var(--panel)] text-[var(--panel-text)] shadow-[0_-4px_20px_rgba(0,0,0,0.25)]">
+        <div className="pb-safe border-t border-[var(--nav-border)] text-[var(--nav-text)] shadow-[0_-4px_20px_rgba(0,0,0,0.18)]" style={{ background: "var(--nav-bg)", backdropFilter: "blur(14px)", WebkitBackdropFilter: "blur(14px)" }}>
           <div className="grid grid-cols-5">
             {nav.map((n) => (
               <button key={n.view} onClick={() => go(n.view)} aria-current={view === n.view ? "page" : undefined}
-                className={`flex flex-col items-center gap-0.5 py-1.5 text-[11px] font-black ${view === n.view ? "text-[var(--gold)]" : "opacity-80"}`}>
-                <span className={`flex items-center justify-center rounded-full px-4 py-1 ${view === n.view ? "bg-white/15" : ""}`}>
+                className={`flex flex-col items-center gap-0.5 py-1.5 text-[11px] font-black ${view === n.view ? "" : "opacity-75"}`}>
+                <span className={`flex items-center justify-center rounded-full px-4 py-1 ${view === n.view ? "bg-[var(--gold)] text-[#1e2a22] shadow" : ""}`}>
                   <n.icon size={21} strokeWidth={2.2} />
                 </span>
                 {n.label}
@@ -411,6 +428,18 @@ function memoStats(data: State): { known: number; due: number } {
   };
 }
 
+function SectionHead({ eyebrow, title, sub }: { eyebrow: string; title: ReactNode; sub?: string }) {
+  return (
+    <div className="mt-14">
+      <p className="inline-flex items-center gap-1.5 rounded-full bg-[var(--surface2)] px-3 py-1 text-xs font-black text-[var(--terra)]">
+        {eyebrow}
+      </p>
+      <h2 className="font-display mt-2.5 text-2xl font-black leading-snug sm:text-3xl">{title}</h2>
+      {sub && <p className="mt-1.5 max-w-3xl font-bold leading-relaxed text-[var(--dim)]">{sub}</p>}
+    </div>
+  );
+}
+
 function HomeView({ level, data, go, startLevel, goSection }: {
   level: Level; data: State; go: (v: View) => void;
   openExercise: (e: Exercise) => void;
@@ -418,12 +447,35 @@ function HomeView({ level, data, go, startLevel, goSection }: {
 }) {
   const started = data.attempts.some((a) => a.level === level);
   const [filmOpen, setFilmOpen] = useState(false);
-  const features = [
+  const levelStats = (l: Level) => ({
+    exercises: EXERCISES.filter((e) => e.level === l).length,
+    questions: EXERCISES.filter((e) => e.level === l).reduce((n, e) => n + e.questions.length, 0),
+    schreiben: WRITING_TASKS.filter((t) => t.level === l).length,
+    sprechen: SPEAKING_CARDS.filter((c) => c.level === l).length,
+  });
+  const steps = [
     {
-      icon: Timer, title: "محاكاة بحال الامتحان الحقيقي",
-      text: "امتحان كامل من 300 نقطة: Lesen وSprachbausteine في 90 دقيقة مشتركة، Hören بمرات الاستماع الحقيقية، Schreiben في 30 دقيقة، وشفهي بتحضير 20 دقيقة — وقاعدة 60٪ لكل جزء.",
+      icon: GraduationCap, title: "1 · اختر مستواك",
+      text: "B1 أو B2 من الشريط العلوي، أو ابدأ بتشخيص قصير يقدّر جاهزيتك قبل ما تختار.",
+      cta: "تشخيص المستوى", action: () => go("diagnostic"),
+    },
+    {
+      icon: ListChecks, title: "2 · تدرّب قسمًا قسمًا",
+      text: "كل مادة مرتبة بأجزائها ونقاطها وعدّاد إنجازك، وشرح كل سؤال بالدارجة بعد محاولتك.",
+      cta: `مواد ${level}`, action: () => startLevel(level),
+    },
+    {
+      icon: NotebookPen, title: "3 · راجع أخطاءك واحفظ",
+      text: "دفتر الأخطاء يجمع ما غلطت فيه، وحزم الحفظ بالمحاور فيها مفردات ونماذج بمراجعة متباعدة.",
+      cta: "حزم الحفظ", action: () => go("memo"),
+    },
+    {
+      icon: Timer, title: "4 · حاكي الامتحان كاملًا",
+      text: "300 نقطة بمؤقّتات حقيقية وقاعدة 60٪ في الكتابي والشفهي كلٌّ على حدة، حتى تعرف موقفك.",
       cta: "ابدأ المحاكاة", action: () => go("mock"),
     },
+  ];
+  const features = [
     {
       icon: MessagesSquare, title: "ياسمين، شريكتك في Sprechen",
       text: "تكلّم بصوتك بالألمانية وياسمين ترد عليك وتسولك أسئلة متابعة بحال شريك الامتحان، بتصحيح لطيف بالدارجة وتقييم تقديري /75. ياسمين والذكاء للمسجلين، والتدرب الأساسي مجاني للزائر.",
@@ -440,20 +492,70 @@ function HomeView({ level, data, go, startLevel, goSection }: {
       cta: "افتح حزم الحفظ", action: () => go("memo"),
     },
   ];
+  const faqs = [
+    {
+      q: "هل التسجيل إجباري قبل التدرب؟",
+      a: "لا. الزائر يتصفح ويتدرّب ويحاكي مجانًا. الحساب المجاني فقط لحفظ التقدم ودفتر الأخطاء والمزامنة واستعمال ميزات الذكاء مثل تصحيح Schreiben وتقييم Sprechen.",
+    },
+    {
+      q: "كيف تُحسب النجاح في telc؟",
+      a: "الامتحان 300 نقطة: كتابي 225 وشفهي 75. خاصك 60٪ في كل واحد بوحدو — 135 على الأقل في الكتابي و45 في الشفهي — فلا يعوّض أحدهما الآخر.",
+    },
+    {
+      q: "هل صوت Hören تسجيل رسمي من telc؟",
+      a: "لا. الصوت مولّد من نصوص أصلية بصيغة مهام الامتحان، مع تنبيه صريح داخل كل تمرين، والنص الكامل يظهر بعد التصحيح فقط حتى تتدرّب بصدق.",
+    },
+    {
+      q: "هل Atlas Deutsch منصة رسمية؟",
+      a: "لا، منصة تحضير مستقلة من صنع طلبة مغاربة، غير مرتبطة بـ telc. التمارين بصيغة مهام الامتحان والنقاط التقديرية للتدريب فقط.",
+    },
+  ];
   return (
     <div className="pop-in">
       <PanoramicHero level={level} started={started} onStart={startLevel} onWatchFilm={() => setFilmOpen(true)} />
       <PromoFilmModal open={filmOpen} onClose={() => setFilmOpen(false)}
         onStart={startLevel} onOpenCommunity={() => go("community")} />
 
+      {/* اختيار المستوى بأرقام حقيقية من البنك */}
+      <SectionHead eyebrow="ابدأ من مستواك" title="اختر B1 أو B2 — التدرب مجاني بلا تسجيل"
+        sub="الأرقام من بنك المنصة الحالي: تمارين تفاعلية بأسئلتها، وتضاف مهام Schreiben وبطاقات Sprechen في كل مستوى." />
+      <div className="mt-5 grid gap-3 md:grid-cols-2">
+        {(["B1", "B2"] as Level[]).map((l) => {
+          const st = levelStats(l);
+          const active = level === l;
+          return (
+            <section key={l} aria-label={`مستوى ${l}`}
+              className={`rounded-[2rem] border bg-[var(--surface)] p-5 shadow-sm sm:p-6 ${active ? "border-[var(--gold)] ring-2 ring-[var(--gold)]/50" : "border-[var(--border)]"}`}>
+              <div className="flex items-center justify-between gap-3">
+                <h3 className="font-display text-2xl font-black" dir="ltr">telc Deutsch {l}</h3>
+                {active && <span className="rounded-full bg-[var(--gold)] px-3 py-1 text-xs font-black text-[#1e2a22]">مستواك الحالي</span>}
+              </div>
+              <dl className="mt-4 grid grid-cols-2 gap-2 text-center sm:grid-cols-4">
+                {[
+                  { v: st.exercises, t: "تمرينًا تفاعليًا" },
+                  { v: st.questions, t: "سؤالًا" },
+                  { v: st.schreiben, t: "مهمة Schreiben" },
+                  { v: st.sprechen, t: "بطاقة Sprechen" },
+                ].map((x) => (
+                  <div key={x.t} className="rounded-2xl bg-[var(--surface2)] px-2 py-3">
+                    <dd className="font-display text-xl font-black" dir="ltr">{x.v}</dd>
+                    <dt className="mt-0.5 text-xs font-bold text-[var(--dim)]">{x.t}</dt>
+                  </div>
+                ))}
+              </dl>
+              <button onClick={() => startLevel(l)}
+                className={`mt-4 flex w-full items-center justify-center gap-1.5 rounded-full px-6 py-3 font-black shadow transition hover:brightness-105 ${l === "B1" ? "bg-[var(--gold)] text-[#1e2a22]" : "bg-[var(--terra-btn)] text-white"}`}>
+                ابدأ تدريب {l} مجانًا <ChevronLeft size={17} />
+              </button>
+            </section>
+          );
+        })}
+      </div>
+
       {/* أقسام الامتحان الخمسة */}
-      <h2 className="font-display mt-12 text-3xl font-black">مواد الامتحان، مرتبة قسمًا قسمًا</h2>
-      <p className="mt-1 text-[var(--dim)]">
-        كل مادة بصفحة خاصة: أجزاؤها ونقاطها وعدد تمارينها في {level} وعدّاد إنجازك. اضغط أي قسم لتدخل صفحته.
-        العدّ واضح: {EXERCISES.filter((e) => e.level === level).length} تمرينًا تفاعليًا = Lesen ‏{sectionItemCount(level, "Lesen")} + Sprachbausteine ‏{sectionItemCount(level, "Sprachbausteine")} + Hören ‏{sectionItemCount(level, "Hören")}،
-        وتضاف {sectionItemCount(level, "Schreiben")} مهمة Schreiben و{sectionItemCount(level, "Sprechen")} بطاقة Sprechen.
-      </p>
-      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <SectionHead eyebrow="مواد الامتحان" title="المهارات الخمس، مرتبة قسمًا قسمًا"
+        sub={`كل مادة بصفحة خاصة: أجزاؤها ونقاطها وعدد تمارينها في ${level} وعدّاد إنجازك. اضغط أي قسم لتدخل صفحته مباشرة.`} />
+      <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {EXAM.sections.map((s) => {
           const Icon = SECTION_ICON[s.name];
           const best = bestFor(data, level, s.name);
@@ -480,7 +582,7 @@ function HomeView({ level, data, go, startLevel, goSection }: {
         })}
         <button onClick={() => go("redemittel")}
           className="arch border border-[var(--border)] bg-[var(--surface)] p-5 pt-7 text-start shadow-sm transition hover:shadow-md">
-          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--terra)] text-white">
+          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--terra-btn)] text-white">
             <Sparkles size={24} />
           </span>
           <span className="mt-3 block text-lg font-black" dir="ltr">Redemittel & Wortschatz</span>
@@ -489,26 +591,86 @@ function HomeView({ level, data, go, startLevel, goSection }: {
         </button>
       </div>
 
-      {/* مزايا المنصة */}
-      <h2 className="font-display mt-14 text-3xl font-black">علاش <span dir="ltr">Atlas Deutsch</span>؟</h2>
-      <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      {/* كيف يعمل التحضير */}
+      <SectionHead eyebrow="خطة واضحة" title="كيف يعمل التحضير في Atlas Deutsch؟"
+        sub="أربع خطوات من أول تمرين حتى محاكاة كاملة، بلا تشتت وبلا ما تضيع في بنك كبير." />
+      <ol className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {steps.map((st) => (
+          <li key={st.title} className="flex flex-col rounded-[2rem] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm sm:p-6">
+            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--panel)] text-[var(--gold)]">
+              <st.icon size={24} />
+            </span>
+            <h3 className="mt-3 text-lg font-black">{st.title}</h3>
+            <p className="mt-1 flex-1 leading-relaxed text-[var(--dim)]">{st.text}</p>
+            <button onClick={st.action} className="mt-4 flex w-fit items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface2)] px-4 py-2 text-sm font-black transition hover:shadow">
+              {st.cta} <ChevronLeft size={15} />
+            </button>
+          </li>
+        ))}
+      </ol>
+
+      {/* المحاكاة 300 نقطة */}
+      <section className="zellige mt-12 overflow-hidden rounded-[2rem] bg-[var(--panel)] p-6 text-[var(--panel-text)] shadow-xl sm:p-8">
+        <div className="grid items-center gap-6 lg:grid-cols-[1.2fr_1fr]">
+          <div>
+            <p className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-black text-[var(--gold)]">
+              <Timer size={14} /> محاكاة كاملة
+            </p>
+            <h2 className="font-display mt-3 text-2xl font-black leading-snug sm:text-3xl">
+              امتحان كامل من 300 نقطة، بحال يوم الامتحان
+            </h2>
+            <p className="mt-2 max-w-xl font-bold leading-relaxed opacity-95">
+              Lesen وSprachbausteine في 90 دقيقة مشتركة، Hören بمرات الاستماع الحقيقية،
+              Schreiben في 30 دقيقة، وشفهي بتحضير 20 دقيقة — ونتيجة مفصلة بأضعف قسم عندك.
+            </p>
+            <div className="mt-5 flex flex-wrap gap-2">
+              <button onClick={() => go("mock")} className="flex items-center gap-1.5 rounded-full bg-[var(--gold)] px-6 py-3 font-black text-[#1e2a22] shadow-xl transition hover:brightness-105">
+                ابدأ محاكاة {level} <ChevronLeft size={17} />
+              </button>
+              <button onClick={() => go("dashboard")} className="flex items-center gap-1.5 rounded-full border border-white/40 px-6 py-3 font-black transition hover:bg-white/10">
+                <LayoutDashboard size={17} /> جاهزيتي ومساري اليومي
+              </button>
+            </div>
+          </div>
+          <dl className="grid grid-cols-2 gap-2 text-center">
+            {[
+              { v: "225", t: "نقطة كتابي · نجاح من 135" },
+              { v: "75", t: "نقطة شفهي · نجاح من 45" },
+              { v: "90 دقيقة", t: "Lesen + Sprachbausteine" },
+              { v: "60٪ + 60٪", t: "كل جزء بوحدو" },
+            ].map((x) => (
+              <div key={x.t} className="rounded-2xl bg-white/10 px-3 py-4">
+                <dd className="font-display text-2xl font-black text-[var(--gold)]" dir="ltr">{x.v}</dd>
+                <dt className="mt-1 text-xs font-bold leading-tight opacity-90">{x.t}</dt>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </section>
+
+      {/* ياسمين ومساعد أطلس وحزم الحفظ */}
+      <SectionHead eyebrow="أدوات ترفع نقاطك" title="ياسمين ومساعد أطلس وحزم الحفظ"
+        sub="محادثة بصوتك، تلميحات بلا كشف الجواب، ونماذج للحفظ والتكييف بالمحاور المتكررة." />
+      <div className="mt-5 grid gap-3 md:grid-cols-3">
         {features.map((f) => (
-          <section key={f.title} className="rounded-[2rem] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm sm:p-6">
+          <section key={f.title} className="flex flex-col rounded-[2rem] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm sm:p-6">
             <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--panel)] text-[var(--gold)]">
               <f.icon size={24} />
             </span>
             <h3 className="mt-3 text-xl font-black">{f.title}</h3>
-            <p className="mt-1 leading-relaxed text-[var(--dim)]">{f.text}</p>
-            <button onClick={f.action} className="mt-4 flex items-center gap-1 rounded-full bg-[var(--accent)] px-5 py-2.5 font-black text-[var(--on-accent)]">
+            <p className="mt-1 flex-1 leading-relaxed text-[var(--dim)]">{f.text}</p>
+            <button onClick={f.action} className="mt-4 flex w-fit items-center gap-1 rounded-full bg-[var(--accent)] px-5 py-2.5 font-black text-[var(--on-accent)]">
               {f.cta} <ChevronLeft size={17} />
             </button>
           </section>
         ))}
       </div>
 
-      {/* كيفاش كيخدم الامتحان */}
-      <section className="mt-10 rounded-[2rem] border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-7">
-        <h2 className="font-display text-2xl font-black">كيفاش داير امتحان telc {level}؟</h2>
+      {/* بنية الامتحان */}
+      <section className="mt-12 rounded-[2rem] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm sm:p-7">
+        <h2 className="font-display flex items-center gap-2 text-2xl font-black">
+          <Route className="shrink-0 text-[var(--terra)]" /> كيفاش داير امتحان telc {level}؟
+        </h2>
         <ol className="mt-4 space-y-3 leading-relaxed">
           <li><b>1. Lesen + Sprachbausteine — 90 دقيقة مشتركة:</b> أنت اللي كتقرر كيفاش تقسّم الوقت. القراءة 3 أجزاء (عناوين، نص طويل، إعلانات) والقواعد جزآن (فراغات اختيار وبنك كلمات).</li>
           <li><b>2. Hören — حوالي {level === "B1" ? "30" : "20"} دقيقة:</b> 3 أجزاء صحيح/خطأ. {level === "B1" ? "الجزء الأول مرة واحدة، والجزآن الثاني والثالث مرتين." : "في B2 كل نص يُسمع مرة واحدة فقط!"}</li>
@@ -522,9 +684,6 @@ function HomeView({ level, data, go, startLevel, goSection }: {
           <button onClick={() => go("diagnostic")} className="flex items-center gap-2 rounded-full bg-[var(--accent)] px-5 py-2.5 font-bold text-[var(--on-accent)]">
             <Stethoscope size={18} /> اختبر مستواك أولًا
           </button>
-          <button onClick={() => go("dashboard")} className="flex items-center gap-2 rounded-full border border-[var(--border)] px-5 py-2.5 font-bold">
-            <LayoutDashboard size={18} /> لوحة الطالب والمسار اليومي
-          </button>
           <button onClick={() => go("coverage")} className="flex items-center gap-2 rounded-full border border-[var(--border)] px-5 py-2.5 font-bold">
             <Library size={18} /> التغطية والمواد بالأرقام
           </button>
@@ -532,9 +691,9 @@ function HomeView({ level, data, go, startLevel, goSection }: {
       </section>
 
       {/* استراتيجية الامتحان: تظهر في التدريب فقط، لا داخل المحاكاة */}
-      <h2 className="font-display mt-14 text-3xl font-black">استراتيجية الامتحان بالدارجة</h2>
-      <p className="mt-1 font-bold text-[var(--dim)]">ثلاث قواعد عملية قبل يوم الامتحان. هاد المساعدات ما كتظهرش داخل المحاكاة.</p>
-      <div className="mt-4 grid gap-3 lg:grid-cols-3">
+      <SectionHead eyebrow="قبل يوم الامتحان" title="استراتيجية الامتحان بالدارجة"
+        sub="ثلاث قواعد عملية قبل يوم الامتحان. هاد المساعدات ما كتظهرش داخل المحاكاة." />
+      <div className="mt-5 grid gap-3 lg:grid-cols-3">
         {EXAM_STRATEGIES.map((s) => (
           <section key={s.id} className="rounded-[2rem] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm sm:p-6">
             <p className="font-brand text-sm font-black text-[var(--terra)]" dir="ltr">{s.titleDe}</p>
@@ -548,9 +707,33 @@ function HomeView({ level, data, go, startLevel, goSection }: {
         ))}
       </div>
 
+      {/* الحساب المجاني */}
+      <section className="mt-12 grid items-center gap-5 rounded-[2rem] border border-[var(--border)] bg-[var(--surface)] p-6 shadow-sm sm:p-8 lg:grid-cols-[1.3fr_1fr]">
+        <div>
+          <p className="inline-flex items-center gap-1.5 rounded-full bg-[var(--surface2)] px-3 py-1 text-xs font-black text-[var(--terra)]">
+            <UserRoundPlus size={14} /> معاينة مجانية
+          </p>
+          <h2 className="font-display mt-3 text-2xl font-black leading-snug sm:text-3xl">
+            تدرّب كزائر، وسجّل غير باش يتحفظ تقدمك
+          </h2>
+          <p className="mt-2 max-w-xl font-bold leading-relaxed text-[var(--dim)]">
+            كل التمارين والمحاكاة خدامين بلا حساب. الحساب المجاني يحفظ تقدمك ودفتر أخطائك
+            ويزامنه، ويفتح ميزات الذكاء: تصحيح Schreiben، تقييم Sprechen، مساعد أطلس وياسمين.
+          </p>
+        </div>
+        <div className="flex flex-col gap-2">
+          <button onClick={() => go("auth")} className="flex items-center justify-center gap-2 rounded-full bg-[var(--accent)] px-6 py-3.5 font-black text-[var(--on-accent)] shadow transition hover:brightness-105">
+            <UserRoundPlus size={18} /> إنشاء حساب مجاني
+          </button>
+          <button onClick={() => startLevel(level)} className="flex items-center justify-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface2)] px-6 py-3.5 font-black transition hover:shadow">
+            كمّل كزائر — ابدأ {level} <ChevronLeft size={17} />
+          </button>
+        </div>
+      </section>
+
       {/* مجتمع واتساب */}
       <section className="zellige mt-10 overflow-hidden rounded-[2rem] bg-[var(--panel)] p-6 text-center text-[var(--panel-text)] shadow-xl sm:p-8">
-        <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#1faa59] text-white shadow-2xl">
+        <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#147a3f] text-white shadow-2xl">
           <MessageCircle size={34} />
         </span>
         <h2 className="font-display mt-4 text-3xl font-black">ونتدرّبو معاك في مجموعة واتساب</h2>
@@ -560,6 +743,36 @@ function HomeView({ level, data, go, startLevel, goSection }: {
         </p>
         <div className="mt-5 flex justify-center">
           <WhatsAppButton onOpenCommunity={() => go("community")} />
+        </div>
+      </section>
+
+      {/* أسئلة سريعة وخطوة أخيرة */}
+      <SectionHead eyebrow="أسئلة سريعة" title="قبل ما تبدا، هادو أكثر الأسئلة تكرارًا" />
+      <div className="mt-5 grid gap-3 lg:grid-cols-2">
+        {faqs.map((f) => (
+          <details key={f.q} className="group rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm">
+            <summary className="flex cursor-pointer items-center gap-2 font-black">
+              <CircleHelp size={19} className="shrink-0 text-[var(--terra)]" /> {f.q}
+            </summary>
+            <p className="mt-2.5 leading-relaxed text-[var(--dim)]">{f.a}</p>
+          </details>
+        ))}
+      </div>
+      <section className="mt-10 rounded-[2rem] border border-[var(--border)] bg-[var(--surface2)] p-6 text-center sm:p-8">
+        <h2 className="font-display text-2xl font-black sm:text-3xl">جاهز تبدا الطريق من المغرب حتى برلين؟</h2>
+        <p className="mx-auto mt-2 max-w-lg font-bold text-[var(--dim)]">
+          اختر مستواك وافتح أول تمرين دابا — بلا تسجيل، وبشرح الدارجة من أول سؤال.
+        </p>
+        <div className="mt-5 flex flex-wrap justify-center gap-2">
+          <button onClick={() => startLevel("B1")} className="rounded-full bg-[var(--gold)] px-7 py-3.5 font-black text-[#1e2a22] shadow transition hover:brightness-105">
+            ابدأ B1 مجانًا
+          </button>
+          <button onClick={() => startLevel("B2")} className="rounded-full bg-[var(--terra-btn)] px-7 py-3.5 font-black text-white shadow transition hover:brightness-110">
+            ابدأ B2 مجانًا
+          </button>
+          <button onClick={() => setFilmOpen(true)} className="flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-6 py-3.5 font-black transition hover:shadow">
+            <Play size={17} /> فيديو توضيحي
+          </button>
         </div>
       </section>
     </div>
@@ -647,7 +860,7 @@ function DashboardView({ level, data, go, openExercise, startLevel }: {
               <span className="text-sm opacity-80" dir="ltr">75 Punkte · نجاح من 45</span>
             </div>
             <div className="relative mt-3 h-3 overflow-hidden rounded-full bg-black/30" dir="ltr">
-              <div className="h-full rounded-full bg-[var(--terra)] transition-all" style={{ width: `${Math.min(100, ((oralEst ?? 0) / 75) * 100)}%` }} />
+              <div className="h-full rounded-full bg-[var(--terra-btn)] transition-all" style={{ width: `${Math.min(100, ((oralEst ?? 0) / 75) * 100)}%` }} />
               <div className="absolute top-0 h-full w-0.5 bg-[#ff8a75]" style={{ left: "60%" }} />
             </div>
             <p className="mt-2 text-sm font-bold opacity-95">
@@ -858,7 +1071,7 @@ function SectionView({ level, section, data, go, openExercise, onOpenSprechen }:
               <button onClick={() => onOpenSprechen()} className="rounded-full bg-[var(--gold)] px-6 py-3.5 font-black text-[#1e2a22] shadow-xl">
                 بطاقات Sprechen
               </button>
-              <button onClick={() => go("partner")} className="rounded-full bg-[var(--terra)] px-6 py-3.5 font-black text-white shadow-xl">
+              <button onClick={() => go("partner")} className="rounded-full bg-[var(--terra-btn)] px-6 py-3.5 font-black text-white shadow-xl">
                 تكلّم مع ياسمين
               </button>
             </div>
@@ -1098,7 +1311,7 @@ function SourceCoverageB1({ data, go }: { data: State; go: (v: View) => void }) 
         </li>
       </ul>
       <div className="mt-4 flex flex-wrap gap-2">
-        <button onClick={() => go("mock")} className="rounded-full bg-[var(--terra)] px-6 py-3 font-black text-white">ابدأ الامتحان التجريبي الكامل B1</button>
+        <button onClick={() => go("mock")} className="rounded-full bg-[var(--terra-btn)] px-6 py-3 font-black text-white">ابدأ الامتحان التجريبي الكامل B1</button>
         <button onClick={() => go("coverage")} className="rounded-full border border-[var(--border)] bg-[var(--surface)] px-6 py-3 font-bold">مراجعة تغطية B1 الكاملة بالأرقام</button>
       </div>
     </section>
@@ -1177,7 +1390,7 @@ function SourceCoverageB2({ data, go }: { data: State; go: (v: View) => void }) 
         </li>
       </ul>
       <div className="mt-4 flex flex-wrap gap-2">
-        <button onClick={() => go("mock")} className="rounded-full bg-[var(--terra)] px-6 py-3 font-black text-white">ابدأ الامتحان التجريبي الكامل</button>
+        <button onClick={() => go("mock")} className="rounded-full bg-[var(--terra-btn)] px-6 py-3 font-black text-white">ابدأ الامتحان التجريبي الكامل</button>
         <button onClick={() => go("coverage")} className="rounded-full border border-[var(--border)] bg-[var(--surface)] px-6 py-3 font-bold">مراجعة التغطية الكاملة بالأرقام</button>
       </div>
     </section>
@@ -1795,7 +2008,7 @@ function TrainView({ level, data, openExercise, go }: {
                       <span className="ms-2 inline-block rounded-full bg-[var(--gold)] px-2 py-0.5 text-[11px] font-black text-[#1e2a22]">الدفعة الثالثة · Hören</span>
                     )}
                     {ex.id.includes("batch2") && (
-                      <span className="ms-2 inline-block rounded-full bg-[var(--terra)] px-2 py-0.5 text-[11px] font-black text-white">الدفعة الثانية</span>
+                      <span className="ms-2 inline-block rounded-full bg-[var(--terra-btn)] px-2 py-0.5 text-[11px] font-black text-white">الدفعة الثانية</span>
                     )}
                     {ex.id.includes("batch1") && (
                       <span className="ms-2 inline-block rounded-full bg-[var(--accent)] px-2 py-0.5 text-[11px] font-black text-[var(--on-accent)]">الدفعة الأولى</span>
@@ -1944,7 +2157,7 @@ function ExerciseRunner({ exercise, mode, setMood, onSaved, onBack, onFinish, sh
       </div>
 
       {checked && (
-        <div className={`mt-4 rounded-3xl p-5 text-center font-black ${correct / exercise.questions.length >= 0.6 ? "bg-[var(--accent)] text-[var(--on-accent)]" : "bg-[var(--terra)] text-white"}`}>
+        <div className={`mt-4 rounded-3xl p-5 text-center font-black ${correct / exercise.questions.length >= 0.6 ? "bg-[var(--accent)] text-[var(--on-accent)]" : "bg-[var(--terra-btn)] text-white"}`}>
           <p className="text-2xl">{correct} / {exercise.questions.length} صحيحة — {points} من {exercise.points} نقطة</p>
           <p className="mt-1 font-bold opacity-90">
             {correct / exercise.questions.length >= 0.6
@@ -1988,7 +2201,7 @@ function ExerciseRunner({ exercise, mode, setMood, onSaved, onBack, onFinish, sh
             </div>
           )}
           {!speechOk && (
-            <p role="alert" className="mb-3 rounded-2xl bg-[var(--terra)] p-3 font-black text-white">
+            <p role="alert" className="mb-3 rounded-2xl bg-[var(--terra-btn)] p-3 font-black text-white">
               الصوت غير متاح على هذا الجهاز أو المتصفح، لذا لن تسمع النص. جرّب متصفحًا آخر أو فعّل الصوت، وبعد التصحيح يمكنك قراءة النص الكامل هنا.
             </p>
           )}
@@ -2011,7 +2224,7 @@ function ExerciseRunner({ exercise, mode, setMood, onSaved, onBack, onFinish, sh
               </button>
             ) : (
               <button onClick={() => { window.speechSynthesis.cancel(); setPlaying(false); }}
-                className="flex items-center gap-2 rounded-full bg-[var(--terra)] px-6 py-3 font-black text-white">
+                className="flex items-center gap-2 rounded-full bg-[var(--terra-btn)] px-6 py-3 font-black text-white">
                 <Square size={18} /> وقّف
               </button>
             )}
@@ -2074,8 +2287,8 @@ function ExerciseRunner({ exercise, mode, setMood, onSaved, onBack, onFinish, sh
                 {q.options.map((opt, oi) => {
                   const selected = chosen === oi;
                   let cls = "border-[var(--border)] bg-[var(--surface2)]";
-                  if (checked && oi === q.answer) cls = "border-[var(--good)] bg-[var(--good)] text-white";
-                  else if (checked && selected && !isRight) cls = "border-[var(--bad)] bg-[var(--bad)] text-white";
+                  if (checked && oi === q.answer) cls = "border-[var(--good)] bg-[var(--good-btn)] text-white";
+                  else if (checked && selected && !isRight) cls = "border-[var(--bad)] bg-[var(--bad-btn)] text-white";
                   else if (selected) cls = "border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)]";
                   return (
                     <button key={oi} disabled={checked} aria-pressed={selected}
@@ -2100,7 +2313,7 @@ function ExerciseRunner({ exercise, mode, setMood, onSaved, onBack, onFinish, sh
       {!checked && !hideFinish && (
         <div className="sticky bottom-20 z-20 mt-6 md:bottom-4">
           <button onClick={finish} disabled={!allAnswered && !allowBlank}
-            className="w-full rounded-full bg-[var(--terra)] py-4 text-lg font-black text-white shadow-xl disabled:opacity-40">
+            className="w-full rounded-full bg-[var(--terra-btn)] py-4 text-lg font-black text-white shadow-xl disabled:opacity-40">
             {allAnswered
               ? (showFeedback ? "صحّح ليا وشوف الشرح" : "أنهي هذا الجزء وكمّل الامتحان")
               : allowBlank
@@ -2138,7 +2351,7 @@ function ExerciseRunner({ exercise, mode, setMood, onSaved, onBack, onFinish, sh
 function WritingFeedbackView({ fb }: { fb: WritingFeedback }) {
   return (
     <section className="pop-in mt-6 space-y-4">
-      <div className={`rounded-3xl p-5 text-center text-white ${fb.score45 >= 27 ? "bg-[var(--accent)]" : "bg-[var(--terra)]"}`}>
+      <div className={`rounded-3xl p-5 text-center text-white ${fb.score45 >= 27 ? "bg-[var(--accent)]" : "bg-[var(--terra-btn)]"}`}>
         <p className="text-4xl font-black" dir="ltr">{fb.score45} / 45</p>
         <p className="mt-1 font-bold">{fb.verdictAr}</p>
         <p className="text-sm opacity-85">تقدير تدريبي، ليس تصحيحًا رسميًا من telc. 27 نقطة = خط 60٪ لهذا القسم.</p>
@@ -2196,7 +2409,7 @@ function SpeakingFeedbackView({ fb, points }: { fb: SpeakingFeedback; points: nu
   const scaled = Math.round((fb.score25 / 25) * points * 10) / 10;
   return (
     <section className="pop-in mt-6 space-y-4">
-      <div className={`rounded-3xl p-5 text-center text-white ${fb.score25 >= 15 ? "bg-[var(--accent)]" : "bg-[var(--terra)]"}`}>
+      <div className={`rounded-3xl p-5 text-center text-white ${fb.score25 >= 15 ? "bg-[var(--accent)]" : "bg-[var(--terra-btn)]"}`}>
         <p className="text-4xl font-black" dir="ltr">{scaled} / {points}</p>
         <p className="mt-1 font-bold">{fb.verdictAr}</p>
         <p className="text-sm opacity-85">تقدير لهذا الجزء من نص مكتوب — النطق والتفاعل مع شريك لا يُقيَّمان هنا.</p>
@@ -2303,7 +2516,7 @@ function SpeakTimer({ minutes }: { minutes: number }) {
   }, [running, left]);
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <span dir="ltr" className={`flex items-center gap-1 rounded-full px-4 py-2 font-black ${left <= 30 ? "bg-[var(--terra)] text-white" : "bg-[var(--surface2)]"}`}>
+      <span dir="ltr" className={`flex items-center gap-1 rounded-full px-4 py-2 font-black ${left <= 30 ? "bg-[var(--terra-btn)] text-white" : "bg-[var(--surface2)]"}`}>
         <Timer size={18} /> {fmt(left)}
       </span>
       <button onClick={() => setRunning(!running)} className="rounded-full bg-[var(--accent)] px-4 py-2 font-bold text-[var(--on-accent)]">
@@ -2533,7 +2746,7 @@ function MockView({ level, data, setMood, onSaved, go }: {
       <span>{label}</span>
       <span className="flex items-center gap-2">
         {timer !== undefined && (
-          <span className={`flex items-center gap-1 ${timer < 600 ? "text-[var(--terra)]" : "text-[var(--gold)]"}`} dir="ltr">
+          <span className={`flex items-center gap-1 ${timer < 600 ? "text-[#ff8a75]" : "text-[var(--gold)]"}`} dir="ltr">
             <Timer size={18} /> {fmt(timer)}
           </span>
         )}
@@ -2549,7 +2762,7 @@ function MockView({ level, data, setMood, onSaved, go }: {
       <p>متأكد بغيتي تنسحب من الامتحان؟ الأجزاء اللي سلّمتيها تسجّلت في تقدّمك ودفتر أخطائك، والباقي ما غاديش يتحسب.</p>
       <div className="mt-3 flex flex-wrap gap-2">
         <button onClick={() => { setConfirmQuit(false); setPhase("intro"); setMood("welcome"); window.scrollTo({ top: 0 }); }}
-          className="rounded-full bg-[var(--terra)] px-5 py-2.5 font-black text-white">نعم، انسحاب</button>
+          className="rounded-full bg-[var(--terra-btn)] px-5 py-2.5 font-black text-white">نعم، انسحاب</button>
         <button onClick={() => setConfirmQuit(false)} className="rounded-full border border-[var(--border)] px-5 py-2.5 font-bold">لا، كمّل الامتحان</button>
       </div>
     </div>
@@ -2607,7 +2820,7 @@ function MockView({ level, data, setMood, onSaved, go }: {
         <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="أجزاء مرحلة القراءة والقواعد">
           {exam.block.map((e, i) => (
             <button key={e.id} onClick={() => { setBlockIdx(i); window.scrollTo({ top: 0 }); }} aria-pressed={i === blockIdx}
-              className={`rounded-full px-4 py-2 text-sm font-black ${i === blockIdx ? "bg-[var(--terra)] text-white" : "border border-[var(--border)] bg-[var(--surface)]"}`}>
+              className={`rounded-full px-4 py-2 text-sm font-black ${i === blockIdx ? "bg-[var(--terra-btn)] text-white" : "border border-[var(--border)] bg-[var(--surface)]"}`}>
               <span dir="ltr">{e.section} T{e.teil}</span> · {answeredOf(e)}/{e.questions.length}
               {answeredOf(e) === e.questions.length && <Check size={15} className="ms-1 inline" />}
             </button>
@@ -2625,13 +2838,13 @@ function MockView({ level, data, setMood, onSaved, go }: {
             <div className="rounded-3xl border-2 border-[var(--terra)] bg-[var(--surface)] p-4 font-bold shadow-xl">
               <p>عندك {totalQuestions - totalAnswered} أسئلة خاوية (0 نقطة) وما غاديش تقدر ترجع لهذه المرحلة. متأكد؟</p>
               <div className="mt-3 flex flex-wrap gap-2">
-                <button onClick={() => finishBlock(false)} className="rounded-full bg-[var(--terra)] px-6 py-3 font-black text-white">نعم، سلّم وكمّل لـ Hören</button>
+                <button onClick={() => finishBlock(false)} className="rounded-full bg-[var(--terra-btn)] px-6 py-3 font-black text-white">نعم، سلّم وكمّل لـ Hören</button>
                 <button onClick={() => setConfirmBlock(false)} className="rounded-full border border-[var(--border)] px-6 py-3 font-bold">رجوع للإجابة</button>
               </div>
             </div>
           ) : (
             <button onClick={() => (totalAnswered === totalQuestions ? finishBlock(false) : setConfirmBlock(true))}
-              className="w-full rounded-full bg-[var(--terra)] py-4 text-lg font-black text-white shadow-xl">
+              className="w-full rounded-full bg-[var(--terra-btn)] py-4 text-lg font-black text-white shadow-xl">
               سلّم مرحلة القراءة والقواعد وكمّل لـ Hören ({totalAnswered}/{totalQuestions})
             </button>
           )}
@@ -2648,7 +2861,7 @@ function MockView({ level, data, setMood, onSaved, go }: {
         {examHeader(`المرحلة 2 — Hören Teil ${current.teil} من 3 · 75 نقطة`)}
         {quitPanel}
         {blockTimedOut && hoerenIdx === 0 && (
-          <p className="mt-3 rounded-2xl bg-[var(--terra)] p-3 font-black text-white">
+          <p className="mt-3 rounded-2xl bg-[var(--terra-btn)] p-3 font-black text-white">
             انتهت 90 دقيقة — تسلّمت مرحلة القراءة والقواعد كما هي. دابا ركّز في الاستماع.
           </p>
         )}
@@ -2674,11 +2887,11 @@ function MockView({ level, data, setMood, onSaved, go }: {
         {examHeader("المرحلة 3 — Schreiben · اختر مهمة واحدة · 45 نقطة", writingSeconds)}
         {quitPanel}
         {writingSeconds <= 0 ? (
-          <section className="mt-5 rounded-[2rem] bg-[var(--terra)] p-6 text-center text-white">
+          <section className="mt-5 rounded-[2rem] bg-[var(--terra-btn)] p-6 text-center text-white">
             <h2 className="text-2xl font-black">انتهى وقت الكتابة أثناء الاختيار</h2>
             <p className="mt-2 font-bold">في الامتحان الحقيقي وقت قراءة المهمتين محسوب من 30 دقيقة. Schreiben = 0 نقطة في هذه المحاولة.</p>
             <button onClick={() => { setWritingScore(0); setPhase("break"); window.scrollTo({ top: 0 }); }}
-              className="mt-5 rounded-full bg-white px-8 py-3.5 font-black text-[var(--terra)]">كمّل الامتحان</button>
+              className="mt-5 rounded-full bg-white px-8 py-3.5 font-black text-[#A93F24]">كمّل الامتحان</button>
           </section>
         ) : (
           <>
@@ -2701,7 +2914,7 @@ function MockView({ level, data, setMood, onSaved, go }: {
                     </ul>
                   </div>
                   <button onClick={() => { setWritingTaskId(t.id); setPhase("writing"); window.scrollTo({ top: 0 }); }}
-                    className="mt-4 w-full rounded-full bg-[var(--terra)] py-3.5 font-black text-white">
+                    className="mt-4 w-full rounded-full bg-[var(--terra-btn)] py-3.5 font-black text-white">
                     اختر هذه المهمة وابدأ الكتابة
                   </button>
                 </article>
@@ -2773,7 +2986,7 @@ function MockView({ level, data, setMood, onSaved, go }: {
               <span className="block font-black" dir="ltr" lang="de">{c.titleDe}</span>
               <span className="mt-1 block font-bold text-[var(--dim)]">{c.titleAr}</span>
               <span dir="ltr" lang="de" className="mt-2 block text-start text-sm leading-6">{c.taskDe}</span>
-              {teil1Id === c.id && <span className="mt-2 inline-block rounded-full bg-[var(--terra)] px-3 py-1 text-sm font-black text-white">موضوعك المختار</span>}
+              {teil1Id === c.id && <span className="mt-2 inline-block rounded-full bg-[var(--terra-btn)] px-3 py-1 text-sm font-black text-white">موضوعك المختار</span>}
             </button>
           ))}
         </div>
@@ -2794,7 +3007,7 @@ function MockView({ level, data, setMood, onSaved, go }: {
           rows={6} placeholder="Stichworte: …"
           className="mt-2 w-full rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 text-[17px] leading-8 outline-none focus:border-[var(--accent)]" />
         <button onClick={startSpeaking} disabled={exam.teil1Options.length > 1 && !teil1Id}
-          className="mt-4 w-full rounded-full bg-[var(--terra)] py-4 text-lg font-black text-white shadow disabled:opacity-40">
+          className="mt-4 w-full rounded-full bg-[var(--terra-btn)] py-4 text-lg font-black text-white shadow disabled:opacity-40">
           {exam.teil1Options.length > 1 && !teil1Id ? "اختر موضوع Teil 1 أولًا" : "أنا جاهز — ابدأ الكلام"}
         </button>
       </div>
@@ -2843,12 +3056,12 @@ function MockView({ level, data, setMood, onSaved, go }: {
         </p>
         {speakIdx + 1 < 3 ? (
           <button onClick={() => { setSpeakIdx(speakIdx + 1); window.scrollTo({ top: 0 }); }}
-            className="mt-4 w-full rounded-full bg-[var(--terra)] py-4 text-lg font-black text-white shadow">
+            className="mt-4 w-full rounded-full bg-[var(--terra-btn)] py-4 text-lg font-black text-white shadow">
             أنهي Teil {card.teil} وكمّل لـ Teil {card.teil + 1}
           </button>
         ) : (
           <button onClick={() => void evaluateAll()}
-            className="mt-4 w-full rounded-full bg-[var(--terra)] py-4 text-lg font-black text-white shadow">
+            className="mt-4 w-full rounded-full bg-[var(--terra-btn)] py-4 text-lg font-black text-white shadow">
             أنهي الشفهي وشوف النتيجة الكاملة
           </button>
         )}
@@ -2910,7 +3123,7 @@ function MockView({ level, data, setMood, onSaved, go }: {
 
   return (
     <div className="pop-in pt-4">
-      <section className={`zellige rounded-[2rem] p-6 text-center text-white sm:p-8 ${writtenPass && oralPass ? "bg-[var(--accent)]" : "bg-[var(--terra)]"}`}>
+      <section className={`zellige rounded-[2rem] p-6 text-center text-white sm:p-8 ${writtenPass && oralPass ? "bg-[var(--accent)]" : "bg-[var(--terra-btn)]"}`}>
         <div className="flex justify-center"><Lion mood={writtenPass && oralPass ? "celebrate" : "encourage"} size={160} /></div>
         <h1 className="text-3xl font-black">
           {writtenPass && oralPass ? "نجحتي في الامتحان التجريبي الكامل!" : "نتيجة الامتحان التجريبي الكامل"}
@@ -2935,7 +3148,7 @@ function MockView({ level, data, setMood, onSaved, go }: {
               <span dir="ltr">{Math.round(r.got * 10) / 10} / {r.max} · {Math.round((r.got / r.max) * 100)}٪</span>
             </div>
             <div className="relative mt-2 h-3 overflow-hidden rounded-full bg-[var(--surface2)]" dir="ltr">
-              <div className={`h-full rounded-full ${r.got / r.max >= 0.6 ? "bg-[var(--good)]" : "bg-[var(--bad)]"}`}
+              <div className={`h-full rounded-full ${r.got / r.max >= 0.6 ? "bg-[var(--good-btn)]" : "bg-[var(--bad-btn)]"}`}
                 style={{ width: `${Math.min(100, (r.got / r.max) * 100)}%` }} />
               <div className="absolute top-0 h-full w-0.5 bg-[var(--text)]" style={{ left: "60%" }} />
             </div>
@@ -3139,7 +3352,7 @@ function SchreibenView({ level, data, setMood, onSaved, mock = false, onScored, 
             .map((f) => (
               <button key={f.v} onClick={() => { setKindFilter(f.v); correct.reset(); setChecks(new Set()); }}
                 aria-pressed={kindFilter === f.v}
-                className={`rounded-full px-4 py-2 font-black ${kindFilter === f.v ? "bg-[var(--terra)] text-white shadow" : "border border-[var(--border)] bg-[var(--surface)]"}`}>
+                className={`rounded-full px-4 py-2 font-black ${kindFilter === f.v ? "bg-[var(--terra-btn)] text-white shadow" : "border border-[var(--border)] bg-[var(--surface)]"}`}>
                 {f.label} ({f.v === "all" ? tasks.length : tasks.filter((t) => level === "B2" ? t.kind === f.v : t.register === f.v).length})
               </button>
             ))}
@@ -3199,7 +3412,7 @@ function SchreibenView({ level, data, setMood, onSaved, mock = false, onScored, 
           : <button onClick={() => setStarted(true)} className="flex items-center gap-1 rounded-full bg-[var(--accent)] px-4 py-1.5 text-sm text-[var(--on-accent)]"><Timer size={16} /> شغّل مؤقّت 30 دقيقة</button>}
       </div>
       {timeUp && (
-        <p role="alert" className="mt-3 rounded-2xl bg-[var(--terra)] p-3 font-black text-white">
+        <p role="alert" className="mt-3 rounded-2xl bg-[var(--terra-btn)] p-3 font-black text-white">
           انتهى وقت الكتابة — النص تقفل كما في الامتحان. سلّم الإيميل دابا باش يتصحّح.
         </p>
       )}
@@ -3247,7 +3460,7 @@ function SchreibenView({ level, data, setMood, onSaved, mock = false, onScored, 
             minWords: task.minWords, mode: mock ? "mock" : "practice", text,
           });
         }}
-        className="mt-3 w-full rounded-full bg-[var(--terra)] py-4 text-lg font-black text-white shadow disabled:opacity-40">
+        className="mt-3 w-full rounded-full bg-[var(--terra-btn)] py-4 text-lg font-black text-white shadow disabled:opacity-40">
         {correct.isPending ? "أطلس كيصحّح ليك بمعايير telc…" : examStrict ? "سلّم الإيميل وكمّل الامتحان" : "صحّح الإيميل واحسب نقاطي /45"}
       </button>
 
@@ -3367,7 +3580,7 @@ function SprechenView({ level, data, setMood, onSaved, goPartner, goCommunity, i
             .filter((f) => f.t === 0 || allCards.some((c) => c.teil === f.t))
             .map((f) => (
               <button key={f.t} onClick={() => setTeilFilter(f.t)} aria-pressed={teilFilter === f.t}
-                className={`rounded-full px-4 py-2 font-black ${teilFilter === f.t ? "bg-[var(--terra)] text-white shadow" : "border border-[var(--border)] bg-[var(--surface)]"}`}>
+                className={`rounded-full px-4 py-2 font-black ${teilFilter === f.t ? "bg-[var(--terra-btn)] text-white shadow" : "border border-[var(--border)] bg-[var(--surface)]"}`}>
                 {f.label} ({f.t === 0 ? allCards.length : allCards.filter((c) => c.teil === f.t).length})
               </button>
             ))}
@@ -3401,7 +3614,7 @@ function SprechenView({ level, data, setMood, onSaved, goPartner, goCommunity, i
                       : "border border-[var(--border)] bg-[var(--surface)]"}`}>
                     <span className="flex items-center justify-between gap-2 text-xs font-black text-[var(--terra)]" dir="ltr">
                       <span>{c.points} Punkte · ca. {c.speakMinutes} Min.</span>
-                      <span className={`rounded-full px-2 py-0.5 ${doneCard ? "bg-[var(--good)] text-white" : "bg-[var(--surface2)] text-[var(--dim)]"}`} dir="rtl">
+                      <span className={`rounded-full px-2 py-0.5 ${doneCard ? "bg-[var(--good-btn)] text-white" : "bg-[var(--surface2)] text-[var(--dim)]"}`} dir="rtl">
                         {selected ? "مختار للتدرب" : doneCard ? "أنجزته" : "جديد"}
                       </span>
                     </span>
@@ -3458,7 +3671,7 @@ function SprechenView({ level, data, setMood, onSaved, goPartner, goCommunity, i
           setError("");
           evaluate.mutate({ level, teilTitle: `Teil ${card.teil}: ${card.titleDe}`, taskDe: card.taskDe, text });
         }}
-        className="mt-3 w-full rounded-full bg-[var(--terra)] py-4 text-lg font-black text-white shadow disabled:opacity-40">
+        className="mt-3 w-full rounded-full bg-[var(--terra-btn)] py-4 text-lg font-black text-white shadow disabled:opacity-40">
         {evaluate.isPending ? "أطلس كيقيّم كلامك…" : `قيّم إجابتي /${card.points} نقطة`}
       </button>
 
@@ -3479,7 +3692,7 @@ function SprechenView({ level, data, setMood, onSaved, goPartner, goCommunity, i
         </button>
       </section>
       <section className="mt-4 flex flex-wrap items-center gap-3 rounded-[2rem] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm">
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#1faa59] text-white">
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#147a3f] text-white">
           <MessageCircle size={24} />
         </span>
         <div className="min-w-0 flex-1">
@@ -3567,7 +3780,7 @@ function MemoMarkButtons({ itemId, state, mark, marking }: {
     <div className="mt-3 flex flex-wrap items-center gap-2">
       <button onClick={() => mark(itemId, "known")} disabled={marking}
         aria-label="حفظتها"
-        className="flex items-center gap-1.5 rounded-full bg-[var(--good)] px-5 py-2 font-black text-white disabled:opacity-60">
+        className="flex items-center gap-1.5 rounded-full bg-[var(--good-btn)] px-5 py-2 font-black text-white disabled:opacity-60">
         <Check size={17} /> حفظتها
       </button>
       <button onClick={() => mark(itemId, "again")} disabled={marking}
@@ -3653,12 +3866,12 @@ function MemoView({ data, openExercise, go, onSaved }: {
                   className="rounded-full border border-white/40 px-4 py-1.5 text-sm font-black">افتح الحزمة</button>
                 <button onClick={() => mark(it.itemId, "known")} disabled={marking}
                   aria-label={`حفظتها: ${it.pack.themeAr} ${MEMO_KIND_AR[it.kind]}`}
-                  className="flex items-center gap-1 rounded-full bg-[var(--good)] px-4 py-1.5 text-sm font-black text-white disabled:opacity-60">
+                  className="flex items-center gap-1 rounded-full bg-[var(--good-btn)] px-4 py-1.5 text-sm font-black text-white disabled:opacity-60">
                   <Check size={15} /> حفظتها
                 </button>
                 <button onClick={() => mark(it.itemId, "again")} disabled={marking}
                   aria-label={`أعيدها: ${it.pack.themeAr} ${MEMO_KIND_AR[it.kind]}`}
-                  className="flex items-center gap-1 rounded-full bg-[var(--terra)] px-4 py-1.5 text-sm font-black text-white disabled:opacity-60">
+                  className="flex items-center gap-1 rounded-full bg-[var(--terra-btn)] px-4 py-1.5 text-sm font-black text-white disabled:opacity-60">
                   <RotateCcw size={15} /> أعيدها
                 </button>
               </li>
@@ -3908,8 +4121,8 @@ function DiagnosticView({ level, setMood, onSaved, go }: {
               <div dir="ltr" className="mt-3 flex flex-wrap gap-2">
                 {q.options.map((opt, oi) => {
                   let cls = "border-[var(--border)] bg-[var(--surface2)]";
-                  if (done && oi === q.answer) cls = "border-[var(--good)] bg-[var(--good)] text-white";
-                  else if (done && chosen === oi) cls = "border-[var(--bad)] bg-[var(--bad)] text-white";
+                  if (done && oi === q.answer) cls = "border-[var(--good)] bg-[var(--good-btn)] text-white";
+                  else if (done && chosen === oi) cls = "border-[var(--bad)] bg-[var(--bad-btn)] text-white";
                   else if (chosen === oi) cls = "border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)]";
                   return (
                     <button key={oi} disabled={done} aria-pressed={chosen === oi}
@@ -3938,7 +4151,7 @@ function DiagnosticView({ level, setMood, onSaved, go }: {
             });
             window.scrollTo({ top: 0, behavior: "smooth" });
           }}
-          className="mt-6 w-full rounded-full bg-[var(--terra)] py-4 text-lg font-black text-white shadow disabled:opacity-40">
+          className="mt-6 w-full rounded-full bg-[var(--terra-btn)] py-4 text-lg font-black text-white shadow disabled:opacity-40">
           {answers.some((a) => a === null) ? `جاوب على الكل (${answers.filter((a) => a !== null).length}/${picks.length})` : "شوف نتيجتي وتوصية أطلس"}
         </button>
       )}
@@ -4090,7 +4303,7 @@ function PdfsView({ data, onSaved }: { data: State; onSaved: () => void }) {
           className="mt-1 w-full rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface2)] px-4 py-3 font-bold" />
         {error && <p role="alert" className="mt-2 font-bold text-[var(--bad)]">{error}</p>}
         <button disabled={!file || upload.isPending} onClick={() => upload.mutate()}
-          className="mt-3 w-full rounded-full bg-[var(--terra)] py-3.5 font-black text-white disabled:opacity-40">
+          className="mt-3 w-full rounded-full bg-[var(--terra-btn)] py-3.5 font-black text-white disabled:opacity-40">
           {upload.isPending ? "كيترفع الملف…" : "ارفع إلى مكتبتي"}
         </button>
       </section>
@@ -4105,7 +4318,7 @@ function PdfsView({ data, onSaved }: { data: State; onSaved: () => void }) {
         {data.pdfs.map((p) => (
           <article key={p.id} className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4">
             <div className="flex items-start gap-3">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--terra)] text-white"><FileText size={22} /></span>
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--terra-btn)] text-white"><FileText size={22} /></span>
               <div className="min-w-0 flex-1">
                 <h3 className="truncate font-black">{p.title}</h3>
                 <p className="text-sm font-bold text-[var(--dim)]">
@@ -4152,9 +4365,9 @@ function ProgressView({ data, level, go }: { data: State; level: Level; go: (v: 
 
   const bar = (got: number, max: number, pass: number) => (
     <div className="relative mt-2 h-4 overflow-hidden rounded-full bg-[var(--surface2)]" dir="ltr">
-      <div className={`h-full rounded-full ${got >= pass ? "bg-[var(--good)]" : "bg-[var(--gold)]"}`}
+      <div className={`h-full rounded-full ${got >= pass ? "bg-[var(--good-btn)]" : "bg-[var(--gold)]"}`}
         style={{ width: `${Math.min(100, (got / max) * 100)}%` }} />
-      <div className="absolute top-0 h-full w-0.5 bg-[var(--bad)]" style={{ left: `${(pass / max) * 100}%` }} />
+      <div className="absolute top-0 h-full w-0.5 bg-[var(--bad-btn)]" style={{ left: `${(pass / max) * 100}%` }} />
     </div>
   );
 
@@ -4230,7 +4443,7 @@ function ProgressView({ data, level, go }: { data: State; level: Level; go: (v: 
           <ul className="mt-3 space-y-2">
             {history.map((a) => (
               <li key={a.id} className="flex flex-wrap items-center gap-2 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4">
-                <span className={`rounded-full px-3 py-1 text-xs font-black ${a.mode === "mock" ? "bg-[var(--terra)] text-white" : "bg-[var(--surface2)]"}`}>
+                <span className={`rounded-full px-3 py-1 text-xs font-black ${a.mode === "mock" ? "bg-[var(--terra-btn)] text-white" : "bg-[var(--surface2)]"}`}>
                   {a.mode === "mock" ? "محاكاة" : "تدريب"}
                 </span>
                 <span className="flex-1 font-bold">{a.exerciseTitle}</span>

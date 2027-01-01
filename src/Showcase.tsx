@@ -26,7 +26,7 @@ export function WhatsAppButton({ onOpenCommunity, dark = false, label }: {
   if (WHATSAPP_GROUP_URL) {
     return (
       <a href={WHATSAPP_GROUP_URL} target="_blank" rel="noreferrer"
-        className="inline-flex items-center gap-2 rounded-full bg-[#1faa59] px-5 py-3 font-black text-white shadow-lg transition hover:bg-[#178a47]">
+        className="inline-flex items-center gap-2 rounded-full bg-[#147a3f] px-5 py-3 font-black text-white shadow-lg transition hover:bg-[#0f6534]">
         <MessageCircle size={20} /> {text}
       </a>
     );
@@ -35,7 +35,7 @@ export function WhatsAppButton({ onOpenCommunity, dark = false, label }: {
     <button type="button" onClick={onOpenCommunity}
       aria-label={`${text} — قريبًا، اضغط لمعرفة التفاصيل`}
       className={`inline-flex items-center gap-2 rounded-full px-5 py-3 font-black shadow-lg transition ${
-        dark ? "bg-[#1faa59] text-white hover:bg-[#178a47]" : "bg-[#1faa59] text-white hover:bg-[#178a47]"}`}>
+        dark ? "bg-[#147a3f] text-white hover:bg-[#0f6534]" : "bg-[#147a3f] text-white hover:bg-[#0f6534]"}`}>
       <MessageCircle size={20} />
       <span>{text}</span>
       <span className="rounded-full bg-white/25 px-2 py-0.5 text-xs font-black">قريبًا</span>
@@ -48,7 +48,7 @@ export function FloatingWhatsApp({ onOpenCommunity }: { onOpenCommunity: () => v
     return (
       <a href={WHATSAPP_GROUP_URL} target="_blank" rel="noreferrer"
         aria-label="مجموعة Atlas Deutsch على واتساب — تعاون واستفسارات"
-        className="fixed bottom-24 start-3 z-30 flex items-center gap-2 rounded-full bg-[#1faa59] py-2.5 pe-4 ps-3 font-black text-white shadow-2xl ring-2 ring-white/60 md:bottom-6 md:start-6">
+        className="fixed bottom-24 start-3 z-30 flex items-center gap-2 rounded-full bg-[#147a3f] py-2.5 pe-4 ps-3 font-black text-white shadow-2xl ring-2 ring-white/60 md:bottom-6 md:start-6">
         <MessageCircle size={22} /> <span className="hidden sm:inline">مجموعة واتساب</span>
       </a>
     );
@@ -56,7 +56,7 @@ export function FloatingWhatsApp({ onOpenCommunity }: { onOpenCommunity: () => v
   return (
     <button type="button" onClick={onOpenCommunity}
       aria-label="مجموعة Atlas Deutsch على واتساب — تعاون واستفسارات، قريبًا"
-      className="fixed bottom-24 start-3 z-30 flex items-center gap-2 rounded-full bg-[#1faa59] py-2.5 pe-4 ps-3 font-black text-white shadow-2xl ring-2 ring-white/60 md:bottom-6 md:start-6">
+      className="fixed bottom-24 start-3 z-30 flex items-center gap-2 rounded-full bg-[#147a3f] py-2.5 pe-4 ps-3 font-black text-white shadow-2xl ring-2 ring-white/60 md:bottom-6 md:start-6">
       <MessageCircle size={22} />
       <span className="hidden sm:inline">مجموعة واتساب</span>
       <span className="rounded-full bg-white/25 px-2 py-0.5 text-[11px] font-black">قريبًا</span>
@@ -186,7 +186,7 @@ export function PanoramicHero({ level, started, onStart, onWatchFilm }: {
               ابدأ B1
             </button>
             <button onClick={() => onStart("B2")}
-              className="rounded-full bg-[var(--terra)] px-6 py-3 font-black text-white shadow-xl transition hover:brightness-110 lg:px-8 lg:py-3.5 lg:text-lg">
+              className="rounded-full bg-[var(--terra-btn)] px-6 py-3 font-black text-white shadow-xl transition hover:brightness-110 lg:px-8 lg:py-3.5 lg:text-lg">
               ابدأ B2
             </button>
             <button onClick={onWatchFilm}
@@ -414,7 +414,7 @@ export function PromoFilm({ onStart, onOpenCommunity, autoStart = false, hideWha
                 ].map((step, i) => (
                   <div key={step.de} className="film-row flex items-center gap-3 rounded-2xl bg-white/95 p-3.5 text-start text-[#1e2a22] shadow"
                     style={{ animationDelay: `${i * 0.5}s` }}>
-                    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--terra)] font-black text-white">{step.n}</span>
+                    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--terra-btn)] font-black text-white">{step.n}</span>
                     <b dir="ltr">{step.de}</b>
                     <span className="font-bold text-[#6b7a6e]">{step.ar}</span>
                   </div>
@@ -425,7 +425,7 @@ export function PromoFilm({ onStart, onOpenCommunity, autoStart = false, hideWha
           )}
           {index === 5 && (
             <>
-              <span className="flex h-20 w-20 items-center justify-center rounded-full bg-[#1faa59] shadow-2xl">
+              <span className="flex h-20 w-20 items-center justify-center rounded-full bg-[#147a3f] shadow-2xl">
                 <MessageCircle size={42} />
               </span>
               <h3 className="font-display mt-5 text-3xl font-black leading-snug">ونتدرّبو معاك في<br />مجموعة واتساب</h3>
@@ -466,7 +466,7 @@ export function PromoFilm({ onStart, onOpenCommunity, autoStart = false, hideWha
               <div className="mt-2 flex justify-center"><BrandLockup size={54} tone="dark" /></div>
               <p className="mt-2 font-bold text-white/90">تحضير telc B1 · B2 بالدارجة</p>
               <button onClick={() => onStart("B1")}
-                className="mt-6 rounded-full bg-[#1faa59] px-8 py-3.5 text-lg font-black text-white shadow-2xl transition hover:bg-[#178a47]">
+                className="mt-6 rounded-full bg-[#147a3f] px-8 py-3.5 text-lg font-black text-white shadow-2xl transition hover:bg-[#0f6534]">
                 بدا التدريب
               </button>
               <p className="mt-4 text-sm font-bold text-white/80" dir="ltr">Lesen · Hören · Schreiben · Sprechen</p>
@@ -545,7 +545,7 @@ export function PromoFilmModal({ open, onClose, onStart, onOpenCommunity }: {
       onClick={onClose}>
       <div className="modal-in relative max-h-full w-[min(92vw,calc((100dvh-7rem)*9/16),380px)] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
         <button onClick={onClose} aria-label="إغلاق الفيديو"
-          className="absolute -top-2 -end-2 z-40 flex h-11 w-11 items-center justify-center rounded-full bg-[var(--terra)] font-black text-white shadow-2xl ring-2 ring-white/70 transition hover:brightness-110">
+          className="absolute -top-2 -end-2 z-40 flex h-11 w-11 items-center justify-center rounded-full bg-[var(--terra-btn)] font-black text-white shadow-2xl ring-2 ring-white/70 transition hover:brightness-110">
           <X size={22} />
         </button>
         <PromoFilm autoStart hideWhatsApp onStart={(l) => { onClose(); onStart(l); }} onOpenCommunity={() => { onClose(); onOpenCommunity(); }} />
@@ -571,7 +571,7 @@ export function CommunityView({ onStart, onPartner }: {
       <section className="zellige relative overflow-hidden rounded-[2rem] bg-[var(--panel)] p-6 text-center text-[var(--panel-text)] shadow-xl sm:p-10">
         <div className="absolute inset-x-0 top-0 h-1.5" aria-hidden="true"
           style={{ background: "linear-gradient(to left,#1e2a22 0 33%,#c0392b 33% 66%,#d9a441 66% 100%)" }} />
-        <span className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-[#1faa59] text-white shadow-2xl">
+        <span className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-[#147a3f] text-white shadow-2xl">
           <MessageCircle size={42} />
         </span>
         <h1 className="font-display mt-4 text-3xl font-black sm:text-4xl">مجتمع Atlas Deutsch</h1>
@@ -593,7 +593,7 @@ export function CommunityView({ onStart, onPartner }: {
       <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {benefits.map((b) => (
           <section key={b.title} className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm">
-            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#1faa59] text-white">
+            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#147a3f] text-white">
               <b.icon size={24} />
             </span>
             <h2 className="mt-3 text-lg font-black">{b.title}</h2>
@@ -604,7 +604,7 @@ export function CommunityView({ onStart, onPartner }: {
 
       <section className="mt-6 rounded-[2rem] border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-7">
         <h2 className="flex items-center gap-2 text-2xl font-black">
-          <Users className="text-[#1faa59]" /> قواعد بسيطة للمجموعة
+          <Users className="text-[#147a3f]" /> قواعد بسيطة للمجموعة
         </h2>
         <ul className="mt-3 list-disc space-y-2 ps-5 leading-relaxed">
           <li>الاحترام أولًا: كلنا طلبة كنتعلمو، والسؤال البسيط مرحّب به.</li>
@@ -616,7 +616,7 @@ export function CommunityView({ onStart, onPartner }: {
           <button onClick={() => onStart("B1")} className="rounded-full bg-[var(--gold)] px-6 py-3 font-black text-[#1e2a22] shadow">
             ابدأ تدريب B1
           </button>
-          <button onClick={() => onStart("B2")} className="rounded-full bg-[var(--terra)] px-6 py-3 font-black text-white shadow">
+          <button onClick={() => onStart("B2")} className="rounded-full bg-[var(--terra-btn)] px-6 py-3 font-black text-white shadow">
             ابدأ تدريب B2
           </button>
           <button onClick={onPartner} className="flex items-center gap-2 rounded-full border border-[var(--border)] px-6 py-3 font-black">
