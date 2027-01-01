@@ -287,11 +287,10 @@ function Segmented<T extends string>({ value, onChange, options, label }: {
   );
 }
 
-export function ProfilePage({ onTrain, onAuth, lang, setLang, theme, setTheme, design, setDesign }: {
+export function ProfilePage({ onTrain, onAuth, lang, setLang, theme, setTheme }: {
   onTrain: () => void; onAuth: () => void;
   lang: "ar" | "de"; setLang: (l: "ar" | "de") => void;
   theme: "light" | "dark"; setTheme: (t: "light" | "dark") => void;
-  design: "classic" | "peak"; setDesign: (d: "classic" | "peak") => void;
 }) {
   const queryClient = useQueryClient();
   const [email, setEmail] = useState<string | null>(null);
@@ -422,13 +421,6 @@ export function ProfilePage({ onTrain, onAuth, lang, setLang, theme, setTheme, d
         </SectionCard>
 
         <SectionCard icon={Palette} title="المظهر واللغة">
-          <div>
-            <span className="mb-1 block font-black">التصميم</span>
-            <Segmented label="التصميم" value={design} onChange={setDesign} options={[
-              { value: "classic", label: <><span aria-hidden="true" className="h-3.5 w-3.5 rounded-full bg-[#0B2D4E] ring-1 ring-black/10" /> التصميم الحالي</> },
-              { value: "peak", label: <><span aria-hidden="true" className="h-3.5 w-3.5 rounded-full bg-[#8E1224] ring-1 ring-black/10" /> عنابي الأطلس</> },
-            ]} />
-          </div>
           <div>
             <span className="mb-1 block font-black">الوضع</span>
             <Segmented label="الوضع" value={theme} onChange={setTheme} options={[

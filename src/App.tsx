@@ -5,7 +5,7 @@ import {
   Library, NotebookPen, TrendingUp, Home, Dumbbell, Play, Square, Check,
   X, ChevronLeft, ChevronRight, Upload, Trash2, Sparkles, CalendarCheck, Stethoscope,
   Award, RotateCcw, Eye, EyeOff, FileText, Volume2, Brain, CalendarClock,
-  LayoutDashboard, Users, Languages, Video, MessageCircle, Map as MapIcon, Menu, UserRound, ShieldCheck, Scale, Info, Mail, Settings2 as SettingsIcon, Sun, Moon, Palette, Route, GraduationCap, ListChecks, CircleHelp, UserRoundPlus,
+  LayoutDashboard, Users, Languages, Video, MessageCircle, Map as MapIcon, Menu, UserRound, ShieldCheck, Scale, Info, Mail, Settings2 as SettingsIcon, Sun, Moon, Route, GraduationCap, ListChecks, CircleHelp, UserRoundPlus,
 } from "lucide-react";
 import { api, type ApiResponse } from "./api";
 import { AuthBar } from "./AuthBar";
@@ -132,32 +132,7 @@ export function App() {
     try { localStorage.setItem("atlas-theme", next); } catch { /* ignore */ }
   };
   const toggleTheme = () => applyTheme(theme === "dark" ? "light" : "dark");
-  // مظهر Atlas Peak الجديد خيار ثانٍ مستقل عن الوضع الأبيض/الداكن
-  const [design, setDesign] = useState<"classic" | "peak">(() =>
-    document.documentElement.dataset.design === "peak" ? "peak" : "classic");
-  const [designMenuOpen, setDesignMenuOpen] = useState(false);
   const [lang, setLang] = useLang();
-  const designMenuRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    document.documentElement.dataset.design = design;
-    document.documentElement.style.background = design === "peak"
-      ? (theme === "dark" ? "#160409" : "#fbf6ee")
-      : (theme === "dark" ? "#071c30" : "#ffffff");
-    try { localStorage.setItem("atlas-design", design); } catch { /* التفضيل يبقى لهذه الجلسة */ }
-  }, [design, theme]);
-  useEffect(() => {
-    if (!designMenuOpen) return;
-    const onPointer = (e: PointerEvent) => {
-      if (!designMenuRef.current?.contains(e.target as Node)) setDesignMenuOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setDesignMenuOpen(false); };
-    document.addEventListener("pointerdown", onPointer);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("pointerdown", onPointer);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [designMenuOpen]);
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["state"] });
 
   const go = (v: View) => { setView(v); setMenuOpen(false); window.scrollTo({ top: 0 }); if (v !== "mock") setMood("welcome"); };
@@ -264,36 +239,6 @@ export function App() {
                   className="flex h-9 shrink-0 items-center gap-1 rounded-full bg-[var(--nav-chip)] px-2 text-xs font-black transition hover:bg-[var(--nav-chip-hover)]">
                   <Languages size={15} /> <span>{lang === "de" ? "ع" : "DE"}</span>
                 </button>
-                <div ref={designMenuRef} className="relative shrink-0">
-                  <button onClick={() => setDesignMenuOpen((v) => !v)} aria-expanded={designMenuOpen}
-                    aria-haspopup="menu" aria-label="المظهر: اختيار التصميم" title="المظهر"
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--nav-chip)] transition hover:bg-[var(--nav-chip-hover)]">
-                    <Palette size={16} />
-                  </button>
-                  {designMenuOpen && (
-                    <div role="menu" aria-label="اختيار مظهر الموقع"
-                      className="pop-in absolute end-0 top-[calc(100%+0.6rem)] z-50 w-64 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-2 text-[var(--text)] shadow-2xl">
-                      {([
-                        { value: "classic", label: "التصميم الحالي", desc: "الهوية والمظهر المعتادان" },
-                        { value: "peak", label: "عنابي الأطلس", desc: "عاجي وأحمر عنابي فاخر، بطاقات غير متماثلة" },
-                      ] as const).map((option) => (
-                        <button key={option.value} role="menuitemradio" aria-checked={design === option.value}
-                          onClick={() => { setDesign(option.value); setDesignMenuOpen(false); }}
-                          className={`flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-start transition ${design === option.value ? "bg-[var(--surface2)] ring-1 ring-[var(--gold)]" : "hover:bg-[var(--surface2)]"}`}>
-                          <span className="flex shrink-0 -space-x-1" dir="ltr" aria-hidden="true">
-                            <span className={`h-5 w-5 rounded-full ring-2 ring-[var(--surface)] ${option.value === "peak" ? "bg-[#8E1224]" : "bg-[#0B2D4E]"}`} />
-                            <span className={`h-5 w-5 rounded-full ring-2 ring-[var(--surface)] ${option.value === "peak" ? "bg-[#FBF6EE]" : "bg-[#C85A3C]"}`} />
-                          </span>
-                          <span className="min-w-0 flex-1">
-                            <b className="block">{option.label}</b>
-                            <span className="block text-xs font-bold text-[var(--dim)]">{option.desc}</span>
-                          </span>
-                          {design === option.value && <Check size={19} className="shrink-0 text-[var(--accent)]" aria-label="المختار" />}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
                 <button onClick={toggleTheme} aria-pressed={theme === "dark"}
                   aria-label={theme === "dark" ? "التبديل إلى الوضع الأبيض" : "التبديل إلى الوضع الداكن"}
                   title={theme === "dark" ? "الوضع الأبيض" : "الوضع الداكن"}
@@ -351,7 +296,7 @@ export function App() {
         <AuthBar onAuth={() => go("auth")} onProfile={() => go("profile")} />
         {(view === "auth") && <AuthPage key={authMode} initialMode={authMode} onTrain={() => startLevel(level)} onProfile={() => go("profile")} />}
         {view === "profile" && <ProfilePage onTrain={() => startLevel(level)} onAuth={() => go("auth")}
-          lang={lang} setLang={setLang} theme={theme} setTheme={applyTheme} design={design} setDesign={setDesign} />}
+          lang={lang} setLang={setLang} theme={theme} setTheme={applyTheme} />}
         {(view === "privacy" || view === "terms" || view === "about" || view === "contact") && (
           <InfoPageView page={view} onCommunity={() => go("community")} onTrain={() => startLevel(level)} />
         )}

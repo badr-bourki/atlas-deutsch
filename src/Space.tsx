@@ -178,6 +178,8 @@ const STR = {
     blockedPeer: "هذا الطالب محظور على جهازك، لذا أُغلقت المساحة.",
     peerMuted: "شريكك كاتم الميكروفون",
     peerVideoOff: "كاميرا الشريك مطفأة",
+    micLevel: "مستوى صوت ميكروفونك",
+    headphoneTip: "نصيحة لصوت واضح بلا صدى: استعمل سماعات الأذن وابتعد قليلًا عن مكبر الصوت.",
   },
   de: {
     title: "Sprechen-Space",
@@ -269,6 +271,8 @@ const STR = {
     blockedPeer: "Dieser Schüler ist auf deinem Gerät blockiert, der Space wurde daher geschlossen.",
     peerMuted: "Dein Partner ist stummgeschaltet",
     peerVideoOff: "Kamera des Partners ist aus",
+    micLevel: "Pegel deines Mikrofons",
+    headphoneTip: "Tipp für klaren Ton ohne Echo: Nutze Kopfhörer und bleib etwas vom Lautsprecher entfernt.",
   },
 } as const;
 
@@ -320,6 +324,76 @@ const isFinNum = (v: unknown, min: number, max: number): v is number =>
 const MAX_ICE_CANDIDATES = 100;
 const PRIVATE_CHANNEL = (import.meta.env.VITE_SPACE_PRIVATE_CHANNEL as string | undefined) === "true";
 
+// صوت كلام واضح: إلغاء صدى وضجيج وكسب تلقائي، قناة واحدة ومعدل عينة Opus.
+// voiceIsolation مدعوم في Chrome/Android؛ المتصفحات الأخرى تتجاهله بهدوء.
+const MIC_CONSTRAINTS: MediaTrackConstraints = {
+  echoCancellation: { ideal: true },
+  noiseSuppression: { ideal: true },
+  autoGainControl: { ideal: true },
+  channelCount: { ideal: 1 },
+  sampleRate: { ideal: 48000 },
+  ...({ voiceIsolation: { ideal: true } } as MediaTrackConstraints),
+};
+async function getMicStream(): Promise<MediaStream> {
+  try {
+    return await navigator.mediaDevices.getUserMedia({ audio: MIC_CONSTRAINTS, video: false });
+  } catch (e) {
+    // جهاز لا يقبل بعض القيود: أعد المحاولة بالأساسيات فقط قبل إعلان الفشل
+    if (e instanceof DOMException && (e.name === "OverconstrainedError" || e.name === "NotReadableError")) {
+      return navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        video: false,
+      });
+    }
+    throw e;
+  }
+}
+/** ضبط Opus للكلام في SDP المُرسل: تصحيح أخطاء داخل النطاق، DTX عند الصمت،
+ *  قناة واحدة ومعدل بت كافٍ للوضوح. يعدّل سطر fmtp فقط ويترك الباقي كما هو. */
+function tuneOpusSdp(sdp: string): string {
+  const m = sdp.match(/a=rtpmap:(\d+) opus\/48000/i);
+  if (!m) return sdp;
+  const pt = m[1];
+  const wanted: Record<string, string> = {
+    minptime: "10", useinbandfec: "1", usedtx: "1",
+    maxaveragebitrate: "40000", maxplaybackrate: "48000", stereo: "0", "sprop-stereo": "0",
+  };
+  const lines = sdp.split(/\r\n|\n/);
+  const idx = lines.findIndex((l) => l.startsWith(`a=fmtp:${pt} `));
+  if (idx === -1) {
+    const rtpIdx = lines.findIndex((l) => l.startsWith(`a=rtpmap:${pt} `));
+    const params = Object.entries(wanted).map(([k, v]) => `${k}=${v}`).join(";");
+    lines.splice(rtpIdx + 1, 0, `a=fmtp:${pt} ${params}`);
+  } else {
+    const params = new Map<string, string>();
+    for (const part of (lines[idx] ?? "").slice(`a=fmtp:${pt} `.length).split(";")) {
+      const [k, v] = part.split("=");
+      if (k) params.set(k.trim(), (v ?? "").trim());
+    }
+    for (const [k, v] of Object.entries(wanted)) params.set(k, v);
+    lines[idx] = `a=fmtp:${pt} ${[...params.entries()].map(([k, v]) => `${k}=${v}`).join(";")}`;
+  }
+  return lines.join("\r\n");
+}
+function tunedDescription(pc: RTCPeerConnection): RTCSessionDescriptionInit | undefined {
+  const desc = pc.localDescription?.toJSON();
+  if (!desc?.sdp) return desc;
+  return { type: desc.type, sdp: tuneOpusSdp(desc.sdp) };
+}
+/** أولوية وحد معدل لمسار الصوت الصادر حتى لا يزاحمه الفيديو. */
+function tuneAudioSender(pc: RTCPeerConnection) {
+  for (const sender of pc.getSenders()) {
+    if (sender.track?.kind !== "audio") continue;
+    try {
+      const params = sender.getParameters();
+      params.encodings = (params.encodings?.length ? params.encodings : [{}]).map((enc) => ({
+        ...enc, maxBitrate: 40000, priority: "high" as RTCPriorityType, networkPriority: "high" as RTCPriorityType,
+      }));
+      void sender.setParameters(params).catch(() => undefined);
+    } catch { /* متصفح لا يدعمها: الصوت يستمر بالإعدادات الافتراضية */ }
+  }
+}
+
 export function SpaceView({ lang = "ar", onAuth, initialRoomCode }: SpaceProps) {
   const t = STR[lang];
   const dir = lang === "ar" ? "rtl" : "ltr";
@@ -349,6 +423,7 @@ export function SpaceView({ lang = "ar", onAuth, initialRoomCode }: SpaceProps) 
   const [micError, setMicError] = useState(false);
   const [copied, setCopied] = useState<"link" | "code" | null>(null);
   const [needAudioTap, setNeedAudioTap] = useState(false);
+  const [micLevel, setMicLevel] = useState(0);
   const [reportOpen, setReportOpen] = useState(false);
   const [reportReason, setReportReason] = useState(0);
   const [reportDetails, setReportDetails] = useState("");
@@ -514,6 +589,7 @@ export function SpaceView({ lang = "ar", onAuth, initialRoomCode }: SpaceProps) 
     setRemoteStream(remote);
 
     localStreamRef.current?.getTracks().forEach((track) => pc.addTrack(track, localStreamRef.current as MediaStream));
+    tuneAudioSender(pc);
 
     pc.ontrack = (e) => {
       e.streams[0]?.getTracks().forEach((track) => {
@@ -537,7 +613,7 @@ export function SpaceView({ lang = "ar", onAuth, initialRoomCode }: SpaceProps) 
       try {
         makingOfferRef.current = true;
         await pc.setLocalDescription();
-        broadcast("signal", { to: peerRef.current?.peerId, description: pc.localDescription?.toJSON() });
+        broadcast("signal", { to: peerRef.current?.peerId, description: tunedDescription(pc) });
       } catch { /* إعادة التفاوض التالية ستصلح */ } finally { makingOfferRef.current = false; }
     };
     pc.onconnectionstatechange = () => {
@@ -572,7 +648,7 @@ export function SpaceView({ lang = "ar", onAuth, initialRoomCode }: SpaceProps) 
         }
         if (desc.type === "offer") {
           await pc.setLocalDescription();
-          broadcast("signal", { to: peerRef.current?.peerId, description: pc.localDescription?.toJSON() });
+          broadcast("signal", { to: peerRef.current?.peerId, description: tunedDescription(pc) });
         }
       } else if (payload.candidate !== undefined) {
         const c = payload.candidate;
@@ -684,10 +760,8 @@ export function SpaceView({ lang = "ar", onAuth, initialRoomCode }: SpaceProps) 
     let stream: MediaStream | null = null;
     if (!listenOnlyMode) {
       try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-          video: false,
-        });
+        stream = await getMicStream();
+        stream.getAudioTracks().forEach((track) => { track.contentHint = "speech"; });
       } catch {
         startingRef.current = false;
         setPhaseBoth("idle");
@@ -931,6 +1005,34 @@ export function SpaceView({ lang = "ar", onAuth, initialRoomCode }: SpaceProps) 
     border: "1px solid var(--border)",
   } as const);
 
+  // مؤشر مستوى الميكروفون المحلي (لا يُشغَّل صوت الطالب نفسه أبدًا: قياس فقط)
+  useEffect(() => {
+    const track = localStream?.getAudioTracks()[0];
+    if (!track || listenOnly) { setMicLevel(0); return; }
+    let ctx: AudioContext | null = null;
+    let raf = 0;
+    try {
+      ctx = new AudioContext();
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 512;
+      ctx.createMediaStreamSource(new MediaStream([track])).connect(analyser);
+      const data = new Uint8Array(analyser.fftSize);
+      let last = 0;
+      const loop = (now: number) => {
+        raf = requestAnimationFrame(loop);
+        if (now - last < 120) return;
+        last = now;
+        analyser.getByteTimeDomainData(data);
+        let sum = 0;
+        for (const v of data) { const d = (v - 128) / 128; sum += d * d; }
+        const rms = Math.sqrt(sum / data.length);
+        setMicLevel(track.enabled ? Math.min(1, rms * 3.2) : 0);
+      };
+      raf = requestAnimationFrame(loop);
+    } catch { /* المؤشر تحسين اختياري */ }
+    return () => { cancelAnimationFrame(raf); void ctx?.close().catch(() => undefined); setMicLevel(0); };
+  }, [localStream, listenOnly, muted]);
+
   const remaining = timer.durationSec - timerElapsedSec();
   const statusText = phase === "waiting" ? t.waiting
     : phase === "connecting" || phase === "joining" ? t.connecting
@@ -1064,6 +1166,16 @@ export function SpaceView({ lang = "ar", onAuth, initialRoomCode }: SpaceProps) 
                   : <Mic className="mx-auto" size={32} aria-hidden />}
                 <p className="mt-2 font-extrabold">{displayName(user, lang)} ({t.you}){isHost ? ` · ${t.host}` : ""}</p>
                 {muted && <p className="text-sm" style={{ color: "var(--bad)" }}>{t.muted}</p>}
+                {!listenOnly && (
+                  <div className="mx-auto mt-2 max-w-[160px]" role="meter" aria-label={t.micLevel}
+                    aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(micLevel * 100)}>
+                    <div className="h-2 overflow-hidden rounded-full" style={{ background: "var(--surface)" }}>
+                      <div className="h-full rounded-full transition-[width] duration-150"
+                        style={{ width: `${Math.round(micLevel * 100)}%`, background: micLevel > 0.85 ? "var(--bad)" : "var(--accent)" }} />
+                    </div>
+                    <p className="mt-1 text-xs font-bold" style={dimStyle}>{t.micLevel}</p>
+                  </div>
+                )}
                 {turnPeerId === peerIdRef.current && <p className="text-sm font-bold" style={{ color: "var(--accent)" }}>{t.yourTurn}</p>}
               </div>
               <div className="rounded-2xl border p-3" style={{
@@ -1080,6 +1192,7 @@ export function SpaceView({ lang = "ar", onAuth, initialRoomCode }: SpaceProps) 
               </div>
             </div>
             <audio ref={remoteAudioRef} autoPlay playsInline />
+            <p className="mt-3 text-center text-sm font-bold" style={dimStyle}>{t.headphoneTip}</p>
 
             <div className="mt-4 flex flex-wrap justify-center gap-2">
               <button type="button" className={btn} style={muted ? dangerStyle : ghostStyle} onClick={toggleMute} aria-pressed={muted}>
