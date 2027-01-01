@@ -102,7 +102,7 @@ export function BrandLockup({
   className?: string;
 }) {
   return (
-    <span className={`inline-flex items-center gap-2.5 ${className}`} dir="ltr">
+    <span className={`brand-lockup inline-flex items-center gap-2.5 ${className}`} dir="ltr">
       <AtlasPeakMark size={size} variant="tile" className="shrink-0 drop-shadow-sm" />
       <span className="leading-tight">
         <span

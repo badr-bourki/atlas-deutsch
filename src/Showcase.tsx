@@ -141,7 +141,7 @@ export function PanoramicHero({ level, started, onStart, onWatchFilm }: {
   }, []);
   return (
     <section
-      className="relative mt-3 overflow-hidden rounded-[2rem] shadow-2xl ring-1 ring-black/20 lg:mt-5 lg:rounded-[2.5rem]"
+      className="peak-hero relative mt-3 overflow-hidden rounded-[2rem] shadow-2xl ring-1 ring-black/20 lg:mt-5 lg:rounded-[2.5rem]"
       aria-label="منظر بانورامي من جبال الأطلس والكثبان والنخيل والقصبات المغربية نحو أفق برلين"
       onPointerMove={(e) => {
         if (reduced.current) return;
@@ -153,12 +153,12 @@ export function PanoramicHero({ level, started, onStart, onWatchFilm }: {
       <div className="absolute inset-x-0 top-0 z-20 h-1.5" aria-hidden="true"
         style={{ background: "linear-gradient(to left,#1e2a22 0 33%,#c0392b 33% 66%,#d9a441 66% 100%)" }} />
       {/* المنظر البانورامي وحده: طبقة صورة ببارالاكس هادئ وتدرّج لقراءة النص */}
-      <div className="absolute inset-0 overflow-hidden" aria-hidden="true">
+      <div className="peak-hero-media absolute inset-0 overflow-hidden" aria-hidden="true">
         <img src={heroPanorama} alt=""
           className="hero-pan h-full w-full object-cover object-[68%_center] sm:object-[60%_center] lg:object-center"
           style={{ transform: `translate(${par.x * -16}px, ${par.y * -9}px) scale(1.07)` }} />
-        <div className="absolute inset-0 bg-gradient-to-l from-[#0B2D4E]/88 via-[#0B2D4E]/38 to-transparent" />
-        <div className="absolute inset-x-0 bottom-0 h-48 bg-gradient-to-t from-[#0B2D4E]/75 to-transparent" />
+        <div className="peak-hero-overlay absolute inset-0 bg-gradient-to-l from-[#0B2D4E]/88 via-[#0B2D4E]/38 to-transparent" />
+        <div className="peak-hero-fade absolute inset-x-0 bottom-0 h-48 bg-gradient-to-t from-[#0B2D4E]/75 to-transparent" />
       </div>
 
       {/* علامتا الطريق فوق المنظر، في الحاسوب فقط حتى يبقى المشهد نظيفًا في الهاتف */}
@@ -167,7 +167,7 @@ export function PanoramicHero({ level, started, onStart, onWatchFilm }: {
         <Route size={14} className="text-[var(--gold)]" /> من المغرب حتى ألمانيا
       </span>
 
-      <div className="relative z-10 flex min-h-[430px] flex-col justify-end gap-5 p-5 pb-5 text-[#fdf6e3] sm:min-h-[500px] sm:p-8 lg:min-h-[620px] lg:p-12 lg:pb-10">
+      <div className="peak-hero-content relative z-10 flex min-h-[430px] flex-col justify-end gap-5 p-5 pb-5 text-[#fdf6e3] sm:min-h-[500px] sm:p-8 lg:min-h-[620px] lg:p-12 lg:pb-10">
         <div className="max-w-2xl">
           <p className="inline-flex w-fit items-center gap-2 rounded-full bg-black/35 px-3 py-1 text-sm font-black text-[var(--gold)] backdrop-blur" dir="ltr">
             <AtlasPeakMark size={20} /> Atlas Deutsch · telc B1 · B2
@@ -200,7 +200,7 @@ export function PanoramicHero({ level, started, onStart, onWatchFilm }: {
               : "بلا تسجيل للبدء: افتح تمرينًا وجرّب بنفسك."}
           </p>
         </div>
-        <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:max-w-3xl">
+        <dl className="peak-hero-stats grid grid-cols-2 gap-2 sm:grid-cols-4 lg:max-w-3xl">
           {HERO_STATS.map((s) => (
             <div key={s.label} className="rounded-2xl bg-black/35 px-3 py-2.5 text-center backdrop-blur lg:py-3.5">
               <dd className="font-display text-xl font-black text-[var(--gold)] lg:text-2xl" dir="ltr">{s.value}</dd>
